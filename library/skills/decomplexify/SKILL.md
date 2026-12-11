@@ -30,6 +30,13 @@ Ego adds too. A designer who wants the effort seen draws the problem's
 complexity onto the screen. Good simplification hides its own work: if
 you do it well, nobody sees what you removed.
 
+Each of the three places where complexity gets in has its own
+antibody: roadmap requests call for fanatic focus (section 1), interface
+design for the simplification review (section 2), and user feedback for
+the absence test (section 3). The talk this comes from, *Fighting
+Complexity* (BlaBlaCar, 2018), is paraphrased in
+`references/fighting-complexity.md`.
+
 The target is a toboggan product: so obvious in the user's day that
 they forget they are using it. A tester who comments on the app instead
 of the task has hit a snag.
@@ -49,7 +56,13 @@ designers would not start until the answer was clear.
   does not need. Say "not now" instead of "no"; the decision holds for
   now and can be reopened with evidence.
 - Keep three to five priorities. Everything else sits on the list to
-  avoid, and nobody works on it in passing.
+  avoid, and nobody works on it in passing. That is the two-list
+  method: the second list is the danger, not a backlog. The answer to a
+  second-list request is "yes, it matters, and we have decided not to
+  focus on it now".
+- Aim for focus level 3: priorities written down (1), known by heart by
+  everyone (2), and nobody working on anything else (3). Scale and
+  reasoning in `references/fighting-complexity.md`.
 - Draw nothing while the first use case is open. If the card lacks it,
   ask the founder one question.
 
@@ -120,8 +133,9 @@ arguments.
   about a missing one they need.
 - Evidence comes from behaviour: a usability test in which nobody
   notices the gap, or a metric that holds or rises. BlaBlaCar took
-  reviews off its search results; testers did not notice, and
-  conversion rose about 10%.
+  ratings off its search results; no regular user noticed in usability
+  tests, and flow conversion rose 2 to 10% depending on platform and
+  country. Run both halves: the test and the metric.
 - Some tests lose. A loss puts the element back and keeps the evidence.
 - In a mockup, an absence test is a pair of variants, `v1/` with the
   element and `v2/` without; the founder picks from the screenshots.
