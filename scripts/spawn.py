@@ -78,8 +78,11 @@ def load_answers(path: Path) -> dict:
     with path.open(encoding="utf-8") as fh:
         answers = json.load(fh)
 
-    required = ("project", "title", "description", "owner", "repos")
+    required = ("project", "title", "description", "owner")
     missing = [k for k in required if not answers.get(k)]
+    # `repos` must be there and may be empty: ops alone is a stack.
+    if not isinstance(answers.get("repos"), list):
+        missing.append("repos")
     if missing:
         raise SystemExit(f"answers file is missing: {', '.join(missing)}")
     if not SLUG.match(answers["project"]):
@@ -157,7 +160,7 @@ def build_values(a: dict, entries: list[dict], today: str) -> dict[str, str]:
         "FIREBASE_STAGING": a["firebase_staging"],
         "FIREBASE_PROD": a["firebase_prod"],
         "DATE": today,
-        "REPO_COUNT": str(len(repos)),
+        "REPO_SUMMARY": f"{len(repos)} directories, {len(repos)} git repos" if product else "1 directory, 1 git repo",
         "REPO_LIST": ", ".join(f"`{n}`" for n in names),
         "REPO_DIRS": " ".join(names),
         "SIBLINGS": " ".join(repo_name(p, k) for k in product),
@@ -480,7 +483,7 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
     hv = dict(values)
     hv["GROUPS_TABLE"] = "\n".join(f"| {g} | {n} | {w} |" for g, n, w in groups)
     hv["REPO_CREATE_LIST"] = "\n".join(f"- [ ] `{a['owner']}/{repo_name(p, k)}` → https://github.com/{a['owner']}/{repo_name(p, k)}" for k in repos)
-    hv["OPS_TOKEN_REPO_LIST"] = "\n".join(f"   - [ ] `{repo_name(p, k)}`" for k in product) or "   - (no product repo yet)"
+    hv["OPS_TOKEN_REPO_LIST"] = "\n".join(f"   - [ ] `{repo_name(p, k)}`" for k in product)
     hv["CF_REPO_LIST"] = "\n".join(f"- [ ] `{a['owner']}/{repo_name(p, k)}` → Worker `{repo_name(p, k)}`" for k in fronts)
     hv["CF_ENV_NOTE"] = (
         f", except `PUBLIC_API_BASE` on the site Worker if staging must post somewhere other than `https://{a['api_domain']}`"
@@ -513,6 +516,8 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
     hv["PROOFS_TABLE"] = "\n".join(f"| {s} | {pr} | {w} |" for s, pr, w in proofs)
 
     parts = ["00-intro.md", "10-github.md"]
+    if product:
+        parts.append("11-github-ops-token.md")
     if firebase:
         parts.append("20-firebase.md")
         if "app" in repos:

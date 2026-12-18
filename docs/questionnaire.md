@@ -37,6 +37,11 @@ Its kind goes in `repos` and in `adopted`, its name in `repo_names` when it
 does not follow `<project>-<kind>`; `docs/adoption.md` says how the
 skeleton reaches it.
 
+None of the four is an answer too: `"repos": []` spawns the ops repo
+alone, for a project that starts with its brand, its mockups or its
+validation before any code. `HANDOFF.md` then holds the GitHub and Claude
+steps only.
+
 Combinations that make sense: `site` alone (a brochure), `site + functions`
 (a form that posts), `functions + app` (a tool), all four (a SaaS), `lib`
 with any of them. `app` without `functions` still uses Firebase for auth

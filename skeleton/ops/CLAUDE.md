@@ -23,7 +23,7 @@ copy rules, the checklist for any pull request that changes visible text.
 
 ## Architecture map
 
-{{REPO_COUNT}} directories, {{REPO_COUNT}} git repos, no submodules. Each deploys independently.
+{{REPO_SUMMARY}}, no submodules. Each deploys independently.
 
 ```
 {{PROJECT}}/

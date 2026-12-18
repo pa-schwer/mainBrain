@@ -3,7 +3,8 @@
 # placeholders. Runs in CI and before any commit here.
 #
 # Exit 1 on: a catalog entry whose path is missing, a bundle with no
-# LICENSE, a bundle on disk that the catalog does not list, a placeholder
+# LICENSE, a bundle on disk that the catalog does not list, a standing
+# entry with no directive in the harness session context, a placeholder
 # in a template that spawn.py does not know, a JSON file that does not
 # parse, or a shell script with a syntax error.
 
@@ -53,6 +54,19 @@ while IFS= read -r name; do
   jq -e --arg n "$name" '.entries[] | select(.name == $n)' "$ROOT/library/catalog.json" > /dev/null \
     || fail "supersedes '$name', which the catalog does not list"
 done < <(jq -r '.entries[] | (.supersedes // [])[]' "$ROOT/library/catalog.json" | sort -u)
+
+# Every standing entry has its directive in the harness session context,
+# and every directive there names a catalog entry. The hook loads nothing
+# for a skill with no section, whatever the catalog calls its mode.
+context="library/harness/session-context.md"
+sections="$(sed -n 's/^## \([^ ]*\) .*/\1/p' "$ROOT/$context")"
+while IFS= read -r name; do
+  grep -qxF "$name" <<< "$sections" || fail "$name is standing but $context has no '## $name' section"
+done < <(jq -r '.entries[] | select(.mode == "standing") | .name' "$ROOT/library/catalog.json")
+while IFS= read -r name; do
+  jq -e --arg n "$name" '.entries[] | select(.name == $n)' "$ROOT/library/catalog.json" > /dev/null \
+    || fail "$context has a '## $name' section, which the catalog does not list"
+done <<< "$sections"
 
 echo
 echo "== templates =="
