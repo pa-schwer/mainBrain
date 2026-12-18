@@ -32,8 +32,8 @@ Product Dev                 hub page: the stage table, the global board
 | Ready | a complete spec waiting for a dev session | Claude Code, to Questions or Building, on pick-up |
 | Questions | the session's one batch of questions sits under Dev notes | founder answers on the card and moves it back to Ready |
 | Building | branch and pull requests open, listed on the card | Claude Code, to Staging, when the staging deploy is green and the journal is on `main` |
-| Staging | on staging with its acceptance journal; the founder tests | Claude Code: to Building on a blocking ko, to Live on go prod |
-| Live | promoted to prod, Shipped set | nobody; a change to a live feature is a new card |
+| Staging | on staging with its acceptance journal; the founder tests, then the release rehearses on preprod | Claude Code: to Building on a blocking ko or a red rehearsal, to Live once the go has passed preprod and reached prod |
+| Live | promoted to prod through preprod, Shipped set | nobody; a change to a live feature is a new card |
 | Dropped | abandoned, kept for the record | nobody; only the founder drops a card |
 
 A feature with several screens is one global card and one sub-card per

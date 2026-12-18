@@ -65,7 +65,7 @@ jobs:
             roles/firebase.admin|roles/firebase.viewer|roles/datastore.viewer) ;;
             *) echo "role not allowed: $ROLE"; exit 1 ;;
           esac
-          # At most four ids: a staging and a prod, and room for one more pair.
+          # At most four ids: a staging, a preprod and a prod, and room for one more.
           [ "$(printf '%s\n' $PROJECT_IDS | grep -c .)" -le 4 ] || { echo "at most 4 project ids per run"; exit 1; }
           for id in $PROJECT_IDS; do
             printf '%s' "$id" | grep -Eq '^[a-z][a-z0-9-]{4,28}[a-z0-9]$' || { echo "not a project id: $id"; exit 1; }

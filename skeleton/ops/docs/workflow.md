@@ -38,37 +38,66 @@ names the move the session makes.
    back to Building; what is `ko` and does not block goes to
    `docs/bugs.md`. No code is discussed.
 6. **Go prod.** The founder says go on a journal with every line filled.
-   Claude promotes the staging commit to prod, says what shipped, and
-   moves the card to Live with the date. A release with an unfilled
+   It is the one human decision. Claude promotes the tested commit to
+   preprod and waits for the rehearsal: the functions `Deploy` run on
+   `preprod` is green, each front end's Preview of `preprod` built, a
+   data migration that ships with the release ran against the preprod
+   database and its check passes, `health` answers. Claude promotes to
+   prod after that, says what shipped, and moves the card to Live with
+   the date. The card stays at Staging through the rehearsal. A red
+   rehearsal stops the release: prod is untouched, the card goes back to
+   Building, and Last update says what failed. A release with an unfilled
    journal does not go to prod.
 
 ## Environments
 
-Two. A third, preprod, arrives the day a paying customer has something to
-lose.
+Three. On staging the founder tests a feature, journal in hand. On
+preprod the machines rehearse the release before it reaches customers.
+Prod serves customers.
 
-| | staging | prod |
-|---|---|---|
-| Git | `main` | `prod`, fast-forwarded from `main` on go |
-| Back end project | `{{FIREBASE_STAGING}}` | `{{FIREBASE_PROD}}` |
-| Front ends | `main` preview | `prod` production |
-| Third-party accounts | test mode | live mode |
+| | staging | preprod | prod |
+|---|---|---|---|
+| Git | `main` | `preprod`, fast-forwarded from `main` on the founder's go | `prod`, fast-forwarded from `preprod` once preprod is green |
+| Back end project | `{{FIREBASE_STAGING}}` | `{{FIREBASE_PREPROD}}` | `{{FIREBASE_PROD}}` |
+| Database | its own Firestore, disposable test data | its own Firestore, what the rehearsals leave | its own Firestore, customers' data |
+| Front ends | Preview of `main` | Preview of `preprod` | production branch `prod` |
+| Third-party accounts | test mode | test mode | live mode |
 
 Project ids, numbers and hostnames are recorded in each repo's config and
 in `docs/environments.md` once they exist. They are not guessed.
 
-`prod` only ever moves forward to a commit that was on `main` and was
-tested on staging. Nothing is committed to `prod` directly:
+One Firebase project per environment, so each has its own Firestore,
+Storage bucket, Auth users and Secret Manager. A secret exists three
+times, once per project. No code path reads across projects, and nothing
+copies data from one database to another (`runbook.md`, "Data between
+environments").
+
+The founder's go starts two pushes in every repo that deploys, with the
+rehearsal between them (`runbook.md`, "Promote to prod"):
 
 ```bash
-git fetch origin main
-git push origin origin/main:prod
+# 1. The tested commit goes to preprod.
+git fetch origin && git push origin <sha>:refs/heads/preprod
+
+# 2. The rehearsal on preprod is green: the same commit goes to prod.
+git push origin <sha>:refs/heads/prod
 ```
 
-The first go prod creates `prod`, so it also moves each front-end
-Worker's production branch from `main` to `prod` (`HANDOFF.md` C1).
-Cloudflare offers only branches that exist, so until then `main` builds
-as production, on staging values.
+`<sha>` is the commit the journal names for that repo: what staging ran
+when the founder tested. A commit that reached `main` after the test stays
+on staging. The full ref name creates the branch on the first go.
+
+`preprod` only ever moves forward to a commit that was on `main` and was
+tested on staging. `prod` only ever moves forward to a commit `preprod`
+holds and deployed green: in a release, the same commit. Nothing is
+committed to `preprod` or `prod` directly. A rollback is a release: a
+revert on `main`, promoted the same way.
+
+The first go prod creates `preprod` and `prod`, so it also moves each
+front-end Worker's production branch from `main` to `prod` and starts one
+production build of `prod` (`HANDOFF.md` C1). Cloudflare offers only
+branches that exist, so until then `main` builds as production, on staging
+values.
 
 ## Branches and merges
 

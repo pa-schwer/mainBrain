@@ -55,6 +55,7 @@ and reads.
 | `app_domain` | `app.<domain>` | the dashboard lives elsewhere |
 | `api_domain` | `api.<domain>` | the back end is fronted differently |
 | `firebase_staging` | `<project>-staging` | the project id is already taken on Google |
+| `firebase_preprod` | `<project>-preprod` | same |
 | `firebase_prod` | `<project>-prod` | same |
 | `region` | `us-central1` | the users are far from it, or a law says where data lives |
 | `copy_language` | `US English` | the product is sold in another language |
@@ -104,11 +105,13 @@ chat. Each one becomes a row in `HANDOFF.md` step F6 and in
 { "name": "STRIPE_SECRET", "service": "Stripe", "used_by": "functions", "needed_from": "the billing cycle" }
 ```
 
-`services`: every third-party account, with its staging and prod modes
-and where it is configured. Each one becomes a row in `HANDOFF.md` group S.
+`services`: every third-party account, with its staging, preprod and
+prod modes and where it is configured. A mode left out takes its default:
+test mode on staging and preprod, live mode on prod. Each one becomes a
+row in `HANDOFF.md` group S.
 
 ```json
-{ "name": "Stripe", "staging": "test mode", "prod": "live mode", "secrets": ["STRIPE_SECRET"], "where": "dashboard.stripe.com → Developers" }
+{ "name": "Stripe", "staging": "test mode", "preprod": "test mode", "prod": "live mode", "secrets": ["STRIPE_SECRET"], "where": "dashboard.stripe.com → Developers" }
 ```
 
 A product that has not chosen its services yet leaves both lists empty;

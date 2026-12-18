@@ -6,10 +6,11 @@ Tick in the pull request that does it.
 - [ ] `robots.txt`: replace `Disallow: /` with `Disallow:` so crawlers
       are welcome.
 - [ ] `{{DOMAIN}}` on Cloudflare DNS, custom domain on the production
-      Worker (HANDOFF.md, step C3).
+      Worker (HANDOFF.md, step C2).
 - [ ] `www.{{DOMAIN}}` redirects to `{{DOMAIN}}`.
-- [ ] Staging preview URLs do not get indexed: check that Workers previews
-      send `X-Robots-Tag: noindex`, or add it for non-prod.
+- [ ] Staging and preprod Preview URLs do not get indexed: check that
+      Workers Previews send `X-Robots-Tag: noindex`, or add it for
+      non-prod.
 - [ ] `CONTACT_EMAIL` in `src/config.ts` receives mail.
 - [ ] `POSTAL_ADDRESS` in `src/config.ts` is the real address; the marker is
       gone from the footer.

@@ -42,6 +42,16 @@ needs no permission. LinkedIn splits in two: `linkedin-profile-optimizer`
 reworks a profile from pasted text, `social` writes the posts.
 → topics/library.md
 
+## Environments
+
+Three per project, one database each: staging (`main`), preprod
+(`preprod`), prod (`prod`), on three Firebase projects. The founder's go
+starts a machine rehearsal on preprod; prod follows a green rehearsal.
+The functions `Deploy` workflow checks the order itself. The site reads
+one `PUBLIC_API_BASE` for every Preview, so it does not pick its back
+end by branch yet. [2026-12-18]
+→ docs/decisions.md, skeleton/ops/docs/workflow.md, topics/promotion.md
+
 ## Product board
 
 Specs live on a Notion board shared by every project; the product-board

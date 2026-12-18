@@ -72,7 +72,7 @@ advice.
   A runaway cannot outscale the ceiling. Raising it is a decision, recorded.
 - A retried webhook produces the same state as the first delivery. A
   handler that is not idempotent is a loop with an external driver.
-- A budget alert exists on both projects (HANDOFF.md). It is the last
+- A budget alert exists on each project (HANDOFF.md). It is the last
   safety net, and the only one that catches what the rules above miss.
 
 ## Secrets
@@ -87,9 +87,9 @@ exists, so declaring one ahead of its use blocks every deploy until someone
 creates a value nothing reads. The scaffold declares none.
 
 Before a cycle declares its first secret, the Secret Manager API has to be
-enabled on the project and the secret created there; `HANDOFF.md` has the
-steps. Never commit a secret, echo one into a log line, or paste one into
-an issue.
+enabled on each project and the secret created there, three times in all;
+`HANDOFF.md` has the steps. Never commit a secret, echo one into a log
+line, or paste one into an issue.
 
 ## Firestore
 
@@ -114,11 +114,11 @@ All timestamps are epoch ms `number`, never a Firestore `Timestamp`.
 
 ## Firebase configuration is code
 
-`firebase.json` and the files it names configure both projects. The
-`Deploy` workflow applies them, to staging on every push to `main` and to
-prod at promotion. A session changes Firebase by changing these files,
-never in the console: a setting only the console holds is drift, and the
-other project never gets it.
+`firebase.json` and the files it names configure the three projects. The
+`Deploy` workflow applies them to each project in turn: to staging on every
+push to `main`, to preprod then to prod at promotion. A session changes
+Firebase by changing these files, never in the console: a setting only the
+console holds is drift, and the other projects never get it.
 
 | What | File | Deploy target |
 |---|---|---|
@@ -129,7 +129,7 @@ other project never gets it.
 
 `auth.providers` takes `emailPassword`, `anonymous` and `googleSignIn`
 (display name, support email, redirect URIs). The deploy turns a provider
-on and never off; turning one off is a console change in both projects,
+on and never off; turning one off is a console change in each project,
 recorded in `{{PROJECT}}-ops/docs/decisions.md`. Any other provider (Apple,
 GitHub, SAML) needs a client secret from that provider's console, so it
 starts as a `HANDOFF.md` step.
@@ -153,22 +153,46 @@ npm run serve       # emulators: functions, firestore and auth
 | Alias | Project | Deploys from |
 |---|---|---|
 | `staging` | `{{FIREBASE_STAGING}}` | `main` |
+| `preprod` | `{{FIREBASE_PREPROD}}` | `preprod` |
 | `prod` | `{{FIREBASE_PROD}}` | `prod` |
 
-`.firebaserc` holds the aliases. `.env.{{FIREBASE_STAGING}}` and
-`.env.{{FIREBASE_PROD}}` hold per-project params that `firebase-tools` binds
-to `defineInt` and `defineString` in `src/config.ts`. They are committed and
-carry config only.
+Three environments, in this order. The founder tests a feature on staging,
+journal in hand. The session rehearses the release on preprod before it
+reaches customers. Prod serves customers.
 
-`.github/workflows/deploy.yml` runs on every push to `main` or `prod`,
-after the tests, and deploys every target in the table above. No key
-exists. The job acts as `github-deploy@<project>` through Workload Identity
-Federation: each project trusts this repository's GitHub OIDC token on one
-branch, `main` for staging and `prod` for prod. The repository variables
-`GCP_WIF_PROVIDER_STAGING` and `GCP_WIF_PROVIDER_PROD` name the two
-providers. The job refuses to run when the variable is absent, a provider
-in the wrong variable fails authentication, and the job verifies after
-deploying that every export is live.
+One Firebase project per environment, so one database each: its own
+Firestore, its own Storage bucket, its own Auth users, its own Secret
+Manager. No code path reads across projects, and nothing copies data from
+one database to another. Staging holds disposable test data. Preprod holds
+what the rehearsals leave there. A copy of prod data into preprod, when a
+migration needs prod-shaped data to rehearse on, is a decision the founder
+takes and `{{PROJECT}}-ops/docs/decisions.md` records; no script does it.
+
+`.firebaserc` holds the aliases. `.env.{{FIREBASE_STAGING}}`,
+`.env.{{FIREBASE_PREPROD}}` and `.env.{{FIREBASE_PROD}}` hold per-project
+params that `firebase-tools` binds to `defineInt` and `defineString` in
+`src/config.ts`. They are committed and carry config only.
+
+`.github/workflows/deploy.yml` runs on every push to `main`, `preprod` or
+`prod`, after the tests, and deploys every target listed under "Firebase
+configuration is code" to that branch's project. No key exists. The job
+acts as `github-deploy@<project>` through Workload Identity Federation:
+each project trusts this repository's GitHub OIDC token on one branch,
+`main` for staging, `preprod` for preprod and `prod` for prod. The
+repository variables `GCP_WIF_PROVIDER_STAGING`, `GCP_WIF_PROVIDER_PREPROD`
+and `GCP_WIF_PROVIDER_PROD` name the three providers. The job refuses to
+run when the variable is absent, a provider in the wrong variable fails
+authentication, and the job verifies after deploying that every export is
+live.
+
+The job checks the promotion order before it authenticates, so a push to
+the wrong branch cannot reach customers' data. A push to `preprod` deploys
+a commit that is on `main` and nothing else. A push to `prod` deploys a
+commit `preprod` holds, after the `Deploy` run on `preprod` went green for
+it, and nothing else. Any other push fails red with the fix in its log. A
+re-run passes the same check, so prod redeploys its own commit while
+preprod rehearses the next release. A run whose commit is no longer the
+one its branch holds deploys nothing: re-run the latest run instead.
 
 The service account needs four roles in Google Cloud IAM on its project:
 **Editor**, **Secret Manager Admin**, **Cloud Functions Admin** and
@@ -178,24 +202,41 @@ Never add a service account key to make a deploy pass. A red
 authentication step means the pool, the provider or the variable is wrong,
 and `HANDOFF.md` F4 says how to check each.
 
-`prod` only moves by fast-forward from `main`:
+Promotion is two fast-forwards, on the founder's go prod, with the
+rehearsal between them:
 
 ```bash
-git push origin origin/main:prod
+git fetch origin && git push origin <sha>:refs/heads/preprod
+# The rehearsal: the Deploy run on preprod goes green. It ends with
+# "all exported functions are deployed on preprod".
+git push origin <sha>:refs/heads/prod
 ```
+
+`<sha>` is the commit the acceptance journal names for this repo. The full
+ref name creates the branch on the first go.
+
+`preprod` only ever moves forward to a commit that was on `main` and tested
+on staging. `prod` only ever moves forward to a commit `preprod` holds and
+deployed green: in a release, the same commit. No commit reaches `preprod`
+or `prod` any other way. A red rehearsal stops
+the release and leaves prod untouched. A rollback is a release: a revert on
+`main`, promoted the same way. `{{PROJECT}}-ops/docs/workflow.md` holds the
+whole procedure.
 
 ## Conventions
 
 - TypeScript strict. `noUncheckedIndexedAccess` and
   `exactOptionalPropertyTypes` are on.
 - Conventional commits.
-- `main` deploys to staging. `prod` deploys to prod and only moves on the
-  founder's go after a staging test. Features go through a pull request
-  that Claude merges when CI is green.
+- `main` deploys to staging, `preprod` to preprod, `prod` to prod.
+  `preprod` only moves on the founder's go after a staging test, and `prod`
+  only moves once the rehearsal on preprod is green. Features go through a
+  pull request that Claude merges when CI is green.
 - The working agreement in `{{PROJECT}}-ops/docs/workflow.md` applies here
   in full: one goal per session, side findings to
   `{{PROJECT}}-ops/docs/bugs.md`, an acceptance journal for every release
-  to staging, and no promotion to prod until the founder has filled it.
+  to staging, and no promotion to preprod or prod until the founder has
+  filled it.
 - Substantial work runs under `unlazy`, read by path from
   `{{PROJECT}}-ops/.claude/skills/unlazy/SKILL.md`, and independent parts
   run as parallel subagents, as `{{PROJECT}}-ops/CLAUDE.md` says under

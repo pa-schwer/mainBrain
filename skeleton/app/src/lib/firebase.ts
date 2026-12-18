@@ -27,7 +27,8 @@ if (missing.length > 0) {
   // empty screen because one key was blank costs an afternoon to diagnose.
   throw new Error(
     `Firebase config incomplete. Missing: ${missing.join(", ")}. ` +
-      `Fill .env.staging and .env.production (HANDOFF.md, step F5).`,
+      `Fill .env.staging, .env.preprod and .env.production ` +
+      `(HANDOFF.md, step F5).`,
   );
 }
 

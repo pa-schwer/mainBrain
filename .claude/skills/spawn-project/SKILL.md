@@ -115,11 +115,12 @@ this repo's "Create Firebase projects" workflow
 (`.github/workflows/create-firebase-projects.yml`) with `project` = the
 slug, `region` = the answers' region, `functions_repo` and `app_repo` =
 `<owner>/<repo>` from the answers (empty for a kind not in the stack), and
-the two `firebase_*` ids if the answers override them. Tell the user, in
+the three `firebase_*` ids (`staging_id`, `preprod_id`, `prod_id`) if the
+answers override them. Tell the user, in
 one line, that the run waits for their approval in mainBrain's Actions.
 Do not wait in a loop: end the turn, and check the run when the user
 says it is approved or when you are next asked. Green means `HANDOFF.md`
-F1 to F5 are done. Red with a name "is not set" means
+F1 to F5 are done for the three projects: staging, preprod, prod. Red with a name "is not set" means
 `docs/gcp-provisioning.md` was never done: say so, point at it, and leave
 F1 to F5 to the manual path.
 

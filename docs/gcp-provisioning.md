@@ -4,8 +4,9 @@ Out of the box a session cannot create a Google Cloud project, link it to
 billing, or let a repository deploy to it. `HANDOFF.md` F1 to F5 ask a
 human for each. This page moves those five steps to the
 "Create Firebase projects" workflow of this repo: the session triggers
-it, a human approves the run, and the workflow provisions staging and
-prod with an identity that only this repository can assume.
+it, a human approves the run, and the workflow provisions staging,
+preprod and prod, one Firebase project and one database each, with an
+identity that only this repository can assume.
 
 One setup, about thirty minutes, once per Google Cloud organization. Every
 step below is a Cloud Shell command or a console click, in order, with
@@ -17,7 +18,8 @@ its proof.
   Identity Federation: GitHub mints a short-lived OIDC token for the run,
   Google trusts it for one service account, from one repository. Nothing
   to rotate, nothing to leak. The projects it creates trust their
-  functions repo the same way, one branch each, so no deploy holds a key
+  functions repo the same way, one branch each (`main` for staging,
+  `preprod` for preprod, `prod` for prod), so no deploy holds a key
   either.
 - **One folder, one billing account.** The identity can create projects in
   the `mainbrain-projects` folder and link them to one billing account.
@@ -152,8 +154,11 @@ Proof: the script ends with `done` and three variables.
 ## 3. The GitHub token, widened
 
 The workflow writes two things into the project's repositories: the
-deploy identity's two provider ids as Actions variables of the functions
-repo, and the public Firebase web config as two files of the app repo.
+deploy identity's three provider ids as Actions variables of the functions
+repo (`GCP_WIF_PROVIDER_STAGING`, `GCP_WIF_PROVIDER_PREPROD`,
+`GCP_WIF_PROVIDER_PROD`), and the public Firebase web config as three
+files of the app repo (`.env.staging`, `.env.preprod`,
+`.env.production`).
 The `REPO_ADMIN_TOKEN` from `docs/repo-creation.md` needs two more
 permissions:
 
@@ -204,11 +209,12 @@ Actions → "Create Firebase projects" → Run workflow:
 - `project`: `mainbrain-smoke`
 - `region`: your region
 - `functions_repo`, `app_repo`: empty
-- budgets: defaults
+- budgets: defaults (10 for staging, 10 for preprod, 50 for prod)
 
-Approve the run. It should print, for `mainbrain-smoke-staging` and
-`mainbrain-smoke-prod`, one `created` or `ok` line per step and end with
-the two web configs. Then delete both projects
+Approve the run. It should print, for `mainbrain-smoke-staging`,
+`mainbrain-smoke-preprod` and `mainbrain-smoke-prod`, one `created` or
+`ok` line per step and end with the three web configs. Then delete the
+three projects
 (https://console.cloud.google.com/cloud-resource-manager → select →
 Delete; they are removed after 30 days and billed nothing meanwhile).
 
@@ -216,11 +222,14 @@ Delete; they are removed after 30 days and billed nothing meanwhile).
 
 `spawn-project`, after the repositories exist and the first commit is
 pushed: trigger "Create Firebase projects" with the slug, the region and
-the two repo names from the answers file, tell the founder a run is
-waiting for approval, and wait. When the run is green, the functions
-repo's `Deploy` workflow goes green on its next push, and `HANDOFF.md`
-F1 to F5 are done. What remains human is F6: the values of third-party
-secrets.
+the two repo names from the answers file, and with `staging_id`,
+`preprod_id` and `prod_id` when the answers override `<slug>-staging`,
+`<slug>-preprod` and `<slug>-prod`. The three ids must differ: the run
+stops before it creates anything when two are equal. Tell the founder a
+run is waiting for approval, and wait. When the run is green, the
+functions repo's `Deploy` workflow goes green on its next push, and
+`HANDOFF.md` F1 to F5 are done for the three projects. What remains
+human is F6: the values of third-party secrets.
 
 ## Giving a person access
 
@@ -249,9 +258,9 @@ that claim on every call. The app never sets it. The "Grant team access"
 workflow does, with no approval:
 
 1. The person creates an account in the project's app with their
-   address, on each project they need (staging, prod), or signs in with
-   it: the grant binds to the account that holds the address, so the
-   person proves it opens with their own password first.
+   address, on each project they need (staging, preprod, prod), or signs
+   in with it: the grant binds to the account that holds the address, so
+   the person proves it opens with their own password first.
 2. A session, or the founder, runs Actions → "Grant team access" with
    the project ids, that address and `grant`. It runs at once.
 
