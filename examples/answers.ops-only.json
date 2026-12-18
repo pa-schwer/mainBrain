@@ -1,0 +1,8 @@
+{
+  "$comment": "The smallest stack: the ops repo alone, every default. Run scripts/spawn.sh on it.",
+  "project": "acme",
+  "title": "Acme",
+  "description": "An example product spawned from mainBrain to prove the generator.",
+  "owner": "example-owner",
+  "repos": []
+}

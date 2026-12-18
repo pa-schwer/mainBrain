@@ -31,6 +31,17 @@ jobs:
             echo "a placeholder reached a generated file"; exit 1
           fi
           echo "clean"
+      - name: The ops repo alone spawns green, with no step for a repo it lacks
+        run: |
+          bash scripts/spawn.sh examples/answers.ops-only.json --out "${RUNNER_TEMP}/ops-only" --force
+          ws="${RUNNER_TEMP}/ops-only/acme"
+          if grep -rIE '\{\{[A-Z0-9_]+\}\}' "$ws" --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=skills --exclude-dir=.mainbrain; then
+            echo "a placeholder reached a generated file"; exit 1
+          fi
+          if grep -q '^### G4' "$ws/HANDOFF.md"; then
+            echo "HANDOFF.md asks for the ops read token with no product repo to read it"; exit 1
+          fi
+          grep -q '^## find-skills ' "$ws/acme-ops/.claude/session-context.md"
       - name: upstream.py runs on the fresh workspace and finds nothing owed
         run: |
           out=$(python3 scripts/upstream.py "${RUNNER_TEMP}/spawn/acme/acme-ops")

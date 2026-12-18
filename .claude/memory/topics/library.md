@@ -205,3 +205,12 @@ and tests, and no key.
   research agents by slice, one comparing the bundles, three writing the
   cards from the research files.
 
+
+## A standing entry needs its hook section [2026-12-18]
+
+- `mode: standing` in the catalog loads nothing by itself. The session
+  hook reads `library/harness/session-context.md`, and `spawn.py` keeps
+  the sections whose name is an installed entry. `find-skills` was
+  standing in the catalog from the start with no section, so no ops repo
+  ever loaded a directive for it. `check-library.sh` now fails on a
+  standing entry with no section, and on a section the catalog lacks.

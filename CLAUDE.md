@@ -34,7 +34,7 @@ mainBrain/
 │   └── harness/      settings, hook, session-context, security guidance and patterns
 ├── handoff/        the human steps, one section per service, rendered per stack
 ├── scripts/        spawn, skills, upstream, check-library, check-drift
-├── examples/       an answers file that spawns every kind
+├── examples/       two answers files: every kind, and ops alone
 └── docs/           questionnaire, workflow, decisions, upstream rule, adoption, board
 ```
 
@@ -93,7 +93,8 @@ is read by path before a merge.
 
 Adding a bundle: vendor it with its LICENSE under `library/skills/`, add
 the catalog entry, mark any local change inline so an update can strip it,
-and run `scripts/check-library.sh`. Two advisors on one domain is the
+give a standing entry its section in `library/harness/session-context.md`
+(the hook loads nothing else), and run `scripts/check-library.sh`. Two advisors on one domain is the
 failure to avoid: one source for static UI, one for motion, one for
 what a screen keeps (`decomplexify`), one for security review.
 

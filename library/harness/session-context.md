@@ -47,6 +47,23 @@ survive in this environment. Sessions run in a fresh container and the home
 directory is discarded when it is reclaimed. Git is the only thing that
 persists here, so observations must be committed to survive.
 
+## find-skills — a need no installed skill covers starts with a search
+
+Read `.claude/skills/find-skills/SKILL.md` when the work calls for a
+method this repo holds no skill for, and before writing that method by
+hand. Look first at what is installed (`CLAUDE.md`, section "Skills"),
+then at the mainBrain library (`library/catalog.json`), then run
+`npx skills find <query>`. When the network policy blocks skills.sh,
+search GitHub instead.
+
+Install counts rank candidates; only the files say what a skill does.
+Before recommending one, read its `SKILL.md` and its license, and any
+NOTICE or TRADEMARKS file beside it: a license at the root can leave
+files out. Say in the shortlist what each candidate covers and what it
+leaves out, and list one you did not read as unread. Install nothing on
+your own; the founder picks. A skill that proves itself here becomes a
+library entry in mainBrain, in the same session.
+
 ## code-simplifier — runs on every code change, before any commit
 
 Whenever you write or modify code (not documentation, not configuration on
