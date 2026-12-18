@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Provision the two Firebase projects of a spawned project: staging and
-# prod. Runs inside .github/workflows/create-firebase-projects.yml, after
-# the workflow has authenticated to Google Cloud and GitHub. Idempotent:
-# every step checks before it creates, so a re-run after a red step picks
-# up where it stopped.
+# Provision the three Firebase projects of a spawned project: staging,
+# preprod and prod, one database each. Runs inside
+# .github/workflows/create-firebase-projects.yml, after the workflow has
+# authenticated to Google Cloud and GitHub. Idempotent: every step checks
+# before it creates, so a re-run after a red step picks up where it stopped.
 #
 # What it does, per project:
 #   1. create the project in the folder            (HANDOFF F1)
@@ -18,14 +18,15 @@
 #
 # Inputs, as environment variables (the workflow sets them):
 #   PROJECT           slug, used for names
-#   STAGING_ID, PROD_ID   Google Cloud project ids
+#   STAGING_ID, PREPROD_ID, PROD_ID   Google Cloud project ids, all different
 #   REGION            Firestore and Functions region
 #   FOLDER_ID         numeric folder that holds every mainBrain project
 #   BILLING_ACCOUNT   XXXXXX-XXXXXX-XXXXXX, or empty: the one open account the
 #                     provisioning identity can use (docs/gcp-provisioning.md)
 #   FUNCTIONS_REPO    owner/name of the functions repo, or empty
 #   APP_REPO          owner/name of the app repo, or empty
-#   BUDGET_STAGING, BUDGET_PROD   monthly amounts, in the billing currency
+#   BUDGET_STAGING, BUDGET_PREPROD, BUDGET_PROD   monthly amounts, in the
+#                     billing currency
 #   GH_TOKEN          a token that can write Actions variables and contents
 #
 # No key exists. Each project gets a Workload Identity pool that trusts
@@ -34,7 +35,16 @@
 
 set -euo pipefail
 
-: "${PROJECT:?}" "${STAGING_ID:?}" "${PROD_ID:?}" "${REGION:?}" "${FOLDER_ID:?}"
+: "${PROJECT:?}" "${STAGING_ID:?}" "${PREPROD_ID:?}" "${PROD_ID:?}" "${REGION:?}" "${FOLDER_ID:?}"
+# One project per environment, so one database each. Two environments on
+# one id would share a database, and the later pass would move the
+# project's identity pool to another branch. The run stops before its
+# first call to Google Cloud.
+if [ "$STAGING_ID" = "$PREPROD_ID" ] || [ "$STAGING_ID" = "$PROD_ID" ] || [ "$PREPROD_ID" = "$PROD_ID" ]; then
+  echo "STAGING_ID, PREPROD_ID and PROD_ID must be three different project ids."
+  echo "Got: $STAGING_ID, $PREPROD_ID, $PROD_ID. Nothing was created."
+  exit 1
+fi
 if [ -z "${BILLING_ACCOUNT:-}" ]; then
   # scripts/arm-gcp.sh grants the identity exactly one billing account. Two
   # would make this a guess about who pays, so it stops instead.
@@ -49,6 +59,7 @@ fi
 FUNCTIONS_REPO="${FUNCTIONS_REPO:-}"
 APP_REPO="${APP_REPO:-}"
 BUDGET_STAGING="${BUDGET_STAGING:-10}"
+BUDGET_PREPROD="${BUDGET_PREPROD:-10}"
 BUDGET_PROD="${BUDGET_PROD:-50}"
 
 APIS=(
@@ -127,6 +138,24 @@ http_retry() {
 
 provision() {
   local id="$1" env="$2" budget="$3" var_name="$4"
+
+  # What the environment decides: the branch of the functions repo that the
+  # project's identity pool trusts, and the file of the app repo that
+  # receives its web config. Vite reads .env.<mode>, and prod builds in mode
+  # production. Resolved first: an unknown environment stops the run before
+  # it creates a project or links billing. A fallback would let another
+  # environment's branch deploy to the project, and write its config over
+  # another project's.
+  local branch target
+  case "$env" in
+    staging) branch=main    target=.env.staging ;;
+    preprod) branch=preprod target=.env.preprod ;;
+    prod)    branch=prod    target=.env.production ;;
+    *)
+      echo "  STOP    unknown environment '$env'; expected staging, preprod or prod" >&2
+      exit 1
+      ;;
+  esac
 
   say "$id ($env)"
 
@@ -225,7 +254,7 @@ provision() {
   # 6. deploy account and roles; the functions repo acts as it through
   # Workload Identity Federation. The pool trusts one repository by id (a
   # name can be registered again after a rename) and one branch: main for
-  # staging, prod for prod.
+  # staging, preprod for preprod, prod for prod ($branch, set at the top).
   local sa="github-deploy@$id.iam.gserviceaccount.com"
   if gcloud iam service-accounts describe "$sa" --project="$id" > /dev/null 2>&1; then
     ok "deploy account exists"
@@ -240,9 +269,8 @@ provision() {
   ok "4 roles on the deploy account"
 
   if [ -n "$FUNCTIONS_REPO" ]; then
-    local repo_id branch pool
+    local repo_id pool
     repo_id=$(gh api "repos/$FUNCTIONS_REPO" --jq .id)
-    branch=$([ "$env" = staging ] && echo main || echo prod)
     pool="projects/$number/locations/global/workloadIdentityPools/github"
 
     if gcloud iam workload-identity-pools describe github --location=global --project="$id" > /dev/null 2>&1; then
@@ -273,7 +301,7 @@ provision() {
       --quiet
     ok "$FUNCTIONS_REPO may act as the deploy account"
 
-    # A refusal here must not cost the web config and the other project:
+    # A refusal here must not cost the web config and the other projects:
     # the run goes on and prints the value.
     if gh variable set "$var_name" --repo "$FUNCTIONS_REPO" --body "$pool/providers/github"; then
       ok "$var_name on $FUNCTIONS_REPO"
@@ -310,8 +338,6 @@ provision() {
     echo "VITE_FIREBASE_PROJECT_ID=$(jq -r .projectId <<< "$cfg")"
     echo "VITE_FIREBASE_APP_ID=$(jq -r .appId <<< "$cfg")"
   } > "$env_file"
-  local target
-  target=$([ "$env" = staging ] && echo ".env.staging" || echo ".env.production")
   if [ -n "$APP_REPO" ]; then
     local sha
     sha=$(gh api "repos/$APP_REPO/contents/$target" --jq .sha 2>/dev/null || true)
@@ -331,6 +357,7 @@ provision() {
 }
 
 provision "$STAGING_ID" staging "$BUDGET_STAGING" GCP_WIF_PROVIDER_STAGING
+provision "$PREPROD_ID" preprod "$BUDGET_PREPROD" GCP_WIF_PROVIDER_PREPROD
 provision "$PROD_ID"    prod    "$BUDGET_PROD"    GCP_WIF_PROVIDER_PROD
 
 say "done"

@@ -108,6 +108,7 @@ def load_answers(path: Path) -> dict:
     answers.setdefault("copy_language", "US English")
     answers.setdefault("html_lang", "en")
     answers.setdefault("firebase_staging", f"{answers['project']}-staging")
+    answers.setdefault("firebase_preprod", f"{answers['project']}-preprod")
     answers.setdefault("firebase_prod", f"{answers['project']}-prod")
     answers.setdefault("needs", [])
     answers.setdefault("skills_exclude", [])
@@ -158,6 +159,7 @@ def build_values(a: dict, entries: list[dict], today: str) -> dict[str, str]:
         "COPY_LANGUAGE": a["copy_language"],
         "HTML_LANG": a["html_lang"],
         "FIREBASE_STAGING": a["firebase_staging"],
+        "FIREBASE_PREPROD": a["firebase_preprod"],
         "FIREBASE_PROD": a["firebase_prod"],
         "DATE": today,
         "REPO_SUMMARY": f"{len(repos)} directories, {len(repos)} git repos" if product else "1 directory, 1 git repo",
@@ -179,9 +181,9 @@ def build_values(a: dict, entries: list[dict], today: str) -> dict[str, str]:
         "FIREBASE_SECTION": firebase_section(a),
         "CLOUDFLARE_SECTION": cloudflare_section(a),
         "SERVICES_TABLE": "\n".join(
-            f"| {s['name']} | {s.get('staging', 'test mode')} | {s.get('prod', 'live mode')} | {service_secrets(s)} |"
+            f"| {s['name']} | {service_modes(s)} | {service_secrets(s)} |"
             for s in a["services"]
-        ) or "| (none yet) | | | |",
+        ) or "| (none yet) | | | | |",
         "BOARD_PROJECT": a["board"].get("project") or NOT_ON_BOARD,
         "BOARD_SPECS": a["board"].get("specs") or NOT_ON_BOARD,
         "DESIGN_SECTION": design_section(a),
@@ -242,6 +244,12 @@ def service_secrets(service: dict) -> str:
     return ", ".join(f"`{n}`" for n in service.get("secrets", [])) or "—"
 
 
+def service_modes(service: dict) -> str:
+    # The staging, preprod and prod cells, written once so the two tables
+    # that list a service cannot disagree on a default.
+    return f"{service.get('staging', 'test mode')} | {service.get('preprod', 'test mode')} | {service.get('prod', 'live mode')}"
+
+
 def front_domain(a: dict, kind: str) -> str:
     return a["domain"] if kind == "site" else a["app_domain"]
 
@@ -262,15 +270,16 @@ def firebase_section(a: dict) -> str:
     lines = [
         "## Firebase",
         "",
-        "| | staging | prod |",
-        "|---|---|---|",
-        f"| Project ID | `{a['firebase_staging']}` | `{a['firebase_prod']}` |",
-        f"| Region | `{a['region']}` | `{a['region']}` |",
-        "| Firestore | Native mode | Native mode |",
-        "| Storage | default bucket | default bucket |",
+        "| | staging | preprod | prod |",
+        "|---|---|---|---|",
+        f"| Project ID | `{a['firebase_staging']}` | `{a['firebase_preprod']}` | `{a['firebase_prod']}` |",
+        f"| Region | `{a['region']}` | `{a['region']}` | `{a['region']}` |",
+        "| Firestore | Native mode | Native mode | Native mode |",
+        "| Storage | default bucket | default bucket | default bucket |",
     ]
     if "functions" in a["repos"]:
-        lines.append(f"| Deploys from | `main` of `{repo_name(p, 'functions')}` | `prod` of `{repo_name(p, 'functions')}` |")
+        fn = repo_name(p, "functions")
+        lines.append(f"| Deploys from | `main` of `{fn}` | `preprod` of `{fn}` | `prod` of `{fn}` |")
     if "app" in a["repos"]:
         rules_repo = repo_name(p, "functions") if "functions" in a["repos"] else "the functions repo"
         lines += [
@@ -278,9 +287,9 @@ def firebase_section(a: dict) -> str:
             "### Web app config",
             "",
             "Public by construction: it ships inside the dashboard bundle. The security",
-            f"boundary is `firestore.rules` in `{rules_repo}`. The two configs are",
-            f"committed in `{repo_name(p, 'app')}` as `.env.staging` and `.env.production`;",
-            "`scripts/build.mjs` picks one by branch.",
+            f"boundary is `firestore.rules` in `{rules_repo}`. The three configs are",
+            f"committed in `{repo_name(p, 'app')}` as `.env.staging`, `.env.preprod` and",
+            "`.env.production`; `scripts/build.mjs` picks one by branch.",
         ]
     lines += [
         "",
@@ -304,9 +313,10 @@ def firebase_section(a: dict) -> str:
         "No key. Each project holds a `github-deploy` service account with four roles",
         "(Editor, Secret Manager Admin, Cloud Functions Admin, Cloud Run Admin) and a",
         "Workload Identity pool that trusts the functions repo's GitHub OIDC token on",
-        "one branch: `main` for staging, `prod` for prod. The repo knows each pool by",
-        "the variables `GCP_WIF_PROVIDER_STAGING` and `GCP_WIF_PROVIDER_PROD`, which",
-        "identify and grant nothing (HANDOFF.md, F4).",
+        "one branch: `main` for staging, `preprod` for preprod, `prod` for prod. The",
+        "repo knows each pool by the variables `GCP_WIF_PROVIDER_STAGING`,",
+        "`GCP_WIF_PROVIDER_PREPROD` and `GCP_WIF_PROVIDER_PROD`, which identify and",
+        "grant nothing (HANDOFF.md, F4).",
         "",
         "### What a green deploy means",
         "",
@@ -332,7 +342,8 @@ def cloudflare_section(a: dict) -> str:
         "## Cloudflare Workers",
         "",
         "Assets-only Workers built by Workers Builds on every push. `prod` is the",
-        "production branch; every other branch is a preview, and `main` is staging.",
+        "production branch; every other branch is a Preview. `main` is staging, and",
+        "`preprod` is the rehearsal, at `preprod-<worker>.<subdomain>.workers.dev`.",
         "",
         "| Worker | Repo | Production branch | Build | Deploy | Domain |",
         "|---|---|---|---|---|---|",
@@ -457,18 +468,18 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
         proofs.append(("G4", f"`schema matches {p}-ops` green", ", ".join(repo_name(p, k) for k in product) + " → Actions"))
     if firebase:
         proofs += [
-            ("F1", "both projects open in the console", "console.firebase.google.com"),
+            ("F1", "the three projects open in the console", "console.firebase.google.com"),
             ("F2", "Plan: Blaze, one budget per project", "Usage and billing; Billing → Budgets"),
-            ("F3", "both API pages say enabled", "console.developers.google.com"),
+            ("F3", "the two API pages say enabled in each of the three projects", "console.developers.google.com"),
         ]
         if "functions" in repos:
             proofs.append(("F4", "`Deploy` green on `main`, all exports live", f"{p}-functions → Actions → Deploy"))
         if "app" in repos:
-            proofs.append(("F5", "no blank value in `.env.staging` / `.env.production`", f"{p}-app"))
+            proofs.append(("F5", "no blank value in `.env.staging` / `.env.preprod` / `.env.production`", f"{p}-app"))
         if a["secrets"]:
-            proofs.append(("F6", "every secret listed in both projects", "Secret Manager"))
+            proofs.append(("F6", "every secret listed in the three projects", "Secret Manager"))
     if fronts:
-        proofs.append(("C1", "a `main` push shows a preview URL that serves the page", "Cloudflare → Workers & Pages"))
+        proofs.append(("C1", "the first `main` build is green and serves the scaffold page; a push to another branch ends with a `Preview URL:`", "Cloudflare → Workers & Pages"))
         proofs.append(("C2", "the domain serves the production Worker", "the browser"))
         proofs.append(("C3", "`tokens/verify` answers `active` with no header sent", "a Claude Code session"))
     if a["services"]:
@@ -486,18 +497,20 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
     hv["OPS_TOKEN_REPO_LIST"] = "\n".join(f"   - [ ] `{repo_name(p, k)}`" for k in product)
     hv["CF_REPO_LIST"] = "\n".join(f"- [ ] `{a['owner']}/{repo_name(p, k)}` → Worker `{repo_name(p, k)}`" for k in fronts)
     hv["CF_ENV_NOTE"] = (
-        f", except `PUBLIC_API_BASE` on the site Worker if staging must post somewhere other than `https://{a['api_domain']}`"
+        f", except `PUBLIC_API_BASE` on the site Worker if staging and preprod, which read one value, must post somewhere other than `https://{a['api_domain']}`"
         if "site" in fronts else ""
     )
     hv["CF_DOMAIN_LIST"] = "\n".join(
         f"- [ ] `{front_domain(a, k)}` → Worker `{repo_name(p, k)}`" for k in fronts
     )
+    # Staging and preprod both read the service's test account. Each project
+    # gets its own copy of the value: no project reads another's secret.
     hv["SECRETS_TABLE"] = "\n".join(
-        f"| `{s['name']}` | {s.get('service', '')} | {s.get('used_by', 'functions')} | from the {s.get('service', 'service')} test account | from the live account |"
+        f"| `{s['name']}` | {s.get('service', '')} | {s.get('used_by', 'functions')} | from the {s.get('service', 'service')} test account | from the {s.get('service', 'service')} test account | from the live account |"
         for s in a["secrets"]
     )
     hv["SERVICES_HANDOFF_TABLE"] = "\n".join(
-        f"| {s['name']} | {s.get('staging', 'test mode')} | {s.get('prod', 'live mode')} | {service_secrets(s)} | {s.get('where', 'the service dashboard')} |"
+        f"| {s['name']} | {service_modes(s)} | {service_secrets(s)} | {s.get('where', 'the service dashboard')} |"
         for s in a["services"]
     )
     hv["PLAYWRIGHT_LINE"] = (

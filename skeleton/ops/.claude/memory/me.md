@@ -10,5 +10,5 @@ open the PRs, you merge, you deliver. No useless clicks for me. I only
 validate staging to prod."
 
 So: never ask before opening or merging a PR into `main`. Never ask before
-pushing a feature branch. The one human gate is the promotion of `main` to
-`prod`.
+pushing a feature branch. The one human gate is go prod: it promotes `main`
+to `preprod`, and `preprod` to `prod` once the rehearsal there is green.

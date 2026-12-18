@@ -5,11 +5,13 @@ dist/
 # Cloudflare local state
 .wrangler/
 
-# .env.staging and .env.production carry the Firebase web config, which is
-# public by construction and committed. Anything else named .env is not.
+# .env.staging, .env.preprod and .env.production carry the Firebase web
+# config, which is public by construction and committed. Anything else
+# named .env is not.
 .env
 .env.*
 !.env.staging
+!.env.preprod
 !.env.production
 
 # unlazy: the ledger and hook state of one session. They carry absolute

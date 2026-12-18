@@ -1,21 +1,24 @@
 ## F — Firebase and Google Cloud
 
-Two projects, `{{FIREBASE_STAGING}}` and `{{FIREBASE_PROD}}`. Everything is
-done twice, once per project, unless a step says otherwise.
+Three projects, one per environment: `{{FIREBASE_STAGING}}`,
+`{{FIREBASE_PREPROD}}` and `{{FIREBASE_PROD}}`. Each holds its own
+database, bucket, users and secrets. Everything is done three times, once
+per project, unless a step says otherwise.
 
 **Automatic path (default).** When mainBrain's "Create Firebase projects"
 workflow is armed for your Google Cloud organization
 (`mainBrain/docs/gcp-provisioning.md`, once, about thirty minutes), F1 to
 F5 are one run: the session triggers it with the slug, the region and the
 two repo names; you approve the run in mainBrain's Actions (it waits for
-your click, and nothing is created before it); the workflow creates both
-projects in the `mainbrain-projects` folder, links Blaze, sets a budget
-with alerts, enables the APIs, adds Firebase, Firestore Native and the
-default Storage bucket, creates the deploy
+your click, and nothing is created before it); the workflow creates the
+three projects in the `mainbrain-projects` folder, links Blaze, sets a
+budget with alerts, enables the APIs, adds Firebase, Firestore Native and
+the default Storage bucket, creates the deploy
 account with its four roles, lets `{{PROJECT}}-functions` act as it
 through Workload Identity Federation with no key, sets
-`GCP_WIF_PROVIDER_STAGING` and `_PROD` on that repo, creates the web app
-and commits its public config into `{{PROJECT}}-app`. Proof: the `Deploy` workflow of
+`GCP_WIF_PROVIDER_STAGING`, `_PREPROD` and `_PROD` on that repo, creates
+the web app and commits its public config into `{{PROJECT}}-app` as three
+env files. Proof: the `Deploy` workflow of
 `{{PROJECT}}-functions` is green on the next push. Read F1 to F5 below as
 what the run did, and as the manual path if it is not armed.
 
@@ -23,8 +26,9 @@ what the run did, and as the manual path if it is not armed.
 Sign-in providers, Firestore rules and indexes, and Storage rules live in
 `{{PROJECT}}-functions/firebase.json` and the files it names. A session
 edits them, and the `Deploy` workflow applies them: to staging on every
-push to `main`, to prod at promotion. A Firestore collection needs no
-creation step: it exists from its first document, behind the rules.
+push to `main`, to preprod then prod at promotion. A Firestore collection
+needs no creation step: it exists from its first document, behind the
+rules.
 
 **Manual path.** Each step below, by hand.
 
@@ -32,10 +36,11 @@ creation step: it exists from its first document, behind the rules.
 
 Where: https://console.firebase.google.com/ → Add project.
 
-Project id must be exactly `{{FIREBASE_STAGING}}`, then `{{FIREBASE_PROD}}`;
-the deploy workflow refuses a credential whose project id is not the
-target, and the ids are written into the repos. Google Analytics: off for
-both (a dashboard is not a place for a tracker).
+Project id must be exactly `{{FIREBASE_STAGING}}`, then
+`{{FIREBASE_PREPROD}}`, then `{{FIREBASE_PROD}}`; the deploy workflow
+refuses a credential whose project id is not the target, and the ids are
+written into the repos. Google Analytics: off for the three (a dashboard
+is not a place for a tracker).
 
 Then in each project: Build → Firestore Database → Create database →
 **Native mode**, location `{{REGION}}`, start in **production mode** (the
@@ -44,8 +49,9 @@ repo's rules replace the defaults on first deploy).
 Then Build → Storage → Get started, location `{{REGION}}`, production
 mode. The deploy stops on Storage until the bucket exists.
 
-Proof: both projects open at
-https://console.firebase.google.com/project/{{FIREBASE_STAGING}} and
+Proof: the three projects open at
+https://console.firebase.google.com/project/{{FIREBASE_STAGING}},
+https://console.firebase.google.com/project/{{FIREBASE_PREPROD}} and
 https://console.firebase.google.com/project/{{FIREBASE_PROD}}, and each
 shows a bucket under Storage.
 
@@ -58,28 +64,33 @@ project; a card on the account is not enough.
 Then, once per project, the last safety net against a runaway loop:
 https://console.cloud.google.com/billing → Budgets & alerts → Create
 budget. Scope: the project. Amount: what you would notice, $10 for
-staging, $50 for prod at the start. Thresholds 50%, 90%, 100%, email to
-you.
+staging, $10 for preprod, $50 for prod at the start. Thresholds 50%, 90%,
+100%, email to you.
 
-Proof: "Plan: Blaze" on the usage page, and one budget listed per project.
+Proof: "Plan: Blaze" on each usage page, and one budget listed per
+project.
 
 ### F3 — Enable two APIs
 
-Where, once per project (replace the project in the URL):
+Where, once per project:
 
 - https://console.developers.google.com/apis/api/secretmanager.googleapis.com/overview?project={{FIREBASE_STAGING}}
 - https://console.developers.google.com/apis/api/cloudbilling.googleapis.com/overview?project={{FIREBASE_STAGING}}
+- https://console.developers.google.com/apis/api/secretmanager.googleapis.com/overview?project={{FIREBASE_PREPROD}}
+- https://console.developers.google.com/apis/api/cloudbilling.googleapis.com/overview?project={{FIREBASE_PREPROD}}
+- https://console.developers.google.com/apis/api/secretmanager.googleapis.com/overview?project={{FIREBASE_PROD}}
+- https://console.developers.google.com/apis/api/cloudbilling.googleapis.com/overview?project={{FIREBASE_PROD}}
 
-and the same with `project={{FIREBASE_PROD}}`. `firebase-tools` enables
-every other API it needs; these two it does not, and the first deploy
-stops on them with a link back here.
+`firebase-tools` enables every other API it needs; these two it does not,
+and the first deploy stops on them with a link back here.
 
-Proof: each page shows "API enabled".
+Proof: each of the six pages shows "API enabled".
 
 ### F4 — The deploy identity
 
 No key. The functions repo's `Deploy` workflow proves who it is with a
-GitHub OIDC token, and each project trusts that token on one branch.
+GitHub OIDC token, and each project trusts that token on one branch:
+`main` for staging, `preprod` for preprod, `prod` for prod.
 
 Where: https://console.cloud.google.com/iam-admin/serviceaccounts, per
 project.
@@ -93,7 +104,8 @@ project.
      party can call it without a Google identity
    - **Cloud Run Admin**: the same grant on the Cloud Run service behind
      each v2 function
-3. In Cloud Shell, once with the first line as is, once with
+3. In Cloud Shell, three times: once with the first line as is, once
+   with `PROJECT_ID={{FIREBASE_PREPROD}}; BRANCH=preprod`, once with
    `PROJECT_ID={{FIREBASE_PROD}}; BRANCH=prod`:
 
    ```bash
@@ -114,9 +126,10 @@ project.
    ```
 
 4. In `{{OWNER}}/{{PROJECT}}-functions` → Settings → Secrets and variables →
-   Actions → Variables → New repository variable: `GCP_WIF_PROVIDER_STAGING`
-   holds the last line printed for staging, `GCP_WIF_PROVIDER_PROD` the one
-   for prod.
+   Actions → Variables → New repository variable, three of them:
+   `GCP_WIF_PROVIDER_STAGING` holds the last line printed for staging,
+   `GCP_WIF_PROVIDER_PREPROD` the one for preprod, `GCP_WIF_PROVIDER_PROD`
+   the one for prod.
 
 In an organization created since May 2024, a public HTTPS function also
 needs the folder exceptions in `mainBrain/docs/gcp-provisioning.md`,
@@ -125,5 +138,6 @@ step 2.
 Proof: the `Deploy` workflow in `{{PROJECT}}-functions` is green on `main`,
 ending with "all exported functions are deployed on staging". A first
 deploy on a fresh project can lose one function to a bucket-creation race;
-the verify step says to re-run, and the second run passes. Prod deploys
-the first time `main` is promoted.
+the verify step says to re-run, and the second run passes. Preprod and
+prod deploy at the first promotion: preprod first, prod once preprod is
+green.

@@ -165,6 +165,9 @@ def main(argv: list[str]) -> int:
         "APP_DOMAIN": answers["app_domain"],
         "API_DOMAIN": answers["api_domain"],
         "FIREBASE_STAGING": answers["firebase_staging"],
+        # An answers file written before preprod existed holds no id for it.
+        # spawn.py gives the fresh render its default; the reverse takes the same.
+        "FIREBASE_PREPROD": answers.get("firebase_preprod", f"{answers['project']}-preprod"),
         "FIREBASE_PROD": answers["firebase_prod"],
         "DATE": manifest["spawned_on"],
     }

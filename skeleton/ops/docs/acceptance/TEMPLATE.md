@@ -3,6 +3,8 @@
 One journal per release to staging. Claude writes it when the staging
 deploy is green, before telling the founder to test. The founder fills the
 Results column. A release with an unfilled journal does not go to prod.
+The founder's go starts the rehearsal on preprod, which Claude records
+below, and prod follows a green rehearsal.
 
 Everything below is in product terms. No code, no file names, no stack
 traces. If a check needs a tool the founder does not have, the check is
@@ -14,7 +16,7 @@ wrong, not the founder.
 |---|---|
 | Feature | <name, one line> |
 | Card | <SPEC-n, link to the card on the product board> |
-| Commit on `main` | `<sha>` |
+| Commit on `main` | `<sha>`, one per repo that deploys: what staging runs for the test, and what the go promotes |
 | Staging deploy | <link to the green run> |
 | Written on | <date> |
 
@@ -64,7 +66,20 @@ A remark about the screen itself rather than the task (where to tap,
 what a word means, what to look at first) is a finding too: the session
 runs that screen through `decomplexify` again.
 
+## Rehearsal on preprod
+
+Filled by Claude after the go below and before prod. Nothing here is for
+the founder to do. One `ko` stops the release: prod is untouched and the
+card goes back to Building.
+
+| Check | Proof | Result |
+|---|---|---|
+| Functions `Deploy` run on `preprod` | <link to the green run> | |
+| Preview of `preprod`, each front end | <Preview link, one per front end> | |
+| Data migration on the preprod database | <its check and what it returned, or "none in this release"> | |
+| `health` on preprod | <what it answered> | |
+
 ## Verdict
 
-- [ ] go prod
+- [ ] go prod: Claude rehearses the release on preprod, and prod follows a green rehearsal
 - [ ] not yet: <what blocks>

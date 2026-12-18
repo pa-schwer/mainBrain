@@ -1,12 +1,13 @@
 name: Deploy
 
-# main deploys to staging. prod deploys to prod, and prod only ever moves by
-# fast-forward from a main commit the founder tested on staging. See
-# {{PROJECT}}-ops/docs/workflow.md.
+# main deploys to staging, preprod to preprod, prod to prod. preprod only
+# ever moves by fast-forward to a main commit the founder tested on staging.
+# prod only ever moves by fast-forward to a commit preprod holds, once the
+# rehearsal there is green. See {{PROJECT}}-ops/docs/workflow.md.
 
 on:
   push:
-    branches: [main, prod]
+    branches: [main, preprod, prod]
 
 # One deploy per target at a time, and a queued one waits rather than
 # cancelling: a cancelled firebase deploy can leave half the functions on
@@ -17,13 +18,14 @@ concurrency:
 
 jobs:
   deploy:
-    name: deploy ${{ github.ref_name == 'prod' && 'prod' || 'staging' }}
+    name: deploy ${{ github.ref_name == 'prod' && 'prod' || github.ref_name == 'preprod' && 'preprod' || 'staging' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read     # the prod job asks whether this commit deployed green on preprod
       id-token: write   # Workload Identity Federation: GitHub mints the OIDC token Google trusts
     env:
-      TARGET: ${{ github.ref_name == 'prod' && 'prod' || 'staging' }}
+      TARGET: ${{ github.ref_name == 'prod' && 'prod' || github.ref_name == 'preprod' && 'preprod' || 'staging' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,20 +38,28 @@ jobs:
       - run: npm test
 
       # No key exists. Each project trusts this repository's OIDC token for
-      # one branch: staging for main, prod for prod. A provider put in the
-      # wrong variable cannot reach the other project's deploy account, so a
-      # swap fails red at the deploy's first Google call (the auth step only
-      # writes the credential file) and never deploys to the wrong project.
+      # one branch: staging for main, preprod for preprod, prod for prod. A
+      # provider put in the wrong variable cannot reach another project's
+      # deploy account, so a swap fails red at the deploy's first Google call
+      # (the auth step only writes the credential file) and never deploys to
+      # the wrong project.
       - name: Require the deploy identity
         env:
           WIF_STAGING: ${{ vars.GCP_WIF_PROVIDER_STAGING }}
+          WIF_PREPROD: ${{ vars.GCP_WIF_PROVIDER_PREPROD }}
           WIF_PROD: ${{ vars.GCP_WIF_PROVIDER_PROD }}
         run: |
-          if [ "${TARGET}" = prod ]; then
-            provider="${WIF_PROD}"; name=GCP_WIF_PROVIDER_PROD; project={{FIREBASE_PROD}}
-          else
-            provider="${WIF_STAGING}"; name=GCP_WIF_PROVIDER_STAGING; project={{FIREBASE_STAGING}}
-          fi
+          case "${TARGET}" in
+            staging)
+              provider="${WIF_STAGING}"; name=GCP_WIF_PROVIDER_STAGING; project={{FIREBASE_STAGING}} ;;
+            preprod)
+              provider="${WIF_PREPROD}"; name=GCP_WIF_PROVIDER_PREPROD; project={{FIREBASE_PREPROD}} ;;
+            prod)
+              provider="${WIF_PROD}"; name=GCP_WIF_PROVIDER_PROD; project={{FIREBASE_PROD}} ;;
+            *)
+              echo "Unknown target '${TARGET}'. Nothing is deployed."
+              exit 1 ;;
+          esac
 
           if [ -z "${provider}" ]; then
             echo "${name} is not set, so nothing can be deployed to ${TARGET}."
@@ -66,6 +76,130 @@ jobs:
           echo "WIF_PROVIDER=${provider}" >> "${GITHUB_ENV}"
           echo "DEPLOY_SA=github-deploy@${project}.iam.gserviceaccount.com" >> "${GITHUB_ENV}"
           echo "PROJECT_ID=${project}" >> "${GITHUB_ENV}"
+
+      # The workflow checks the promotion order itself, so a push to the
+      # wrong branch cannot reach customers' data: preprod takes a commit on
+      # main, prod a commit preprod holds once its Deploy run went green
+      # there. A re-run passes the same check, so prod redeploys its own
+      # commit (a rotated secret, a flaky first deploy) while preprod
+      # rehearses the next release. A re-run keeps the commit of its first
+      # attempt, so the step also requires that commit to be the one its
+      # branch holds now: a re-run of last month's run must not put last
+      # month's release back while the branch says otherwise.
+      - name: Require the promotion order
+        if: env.TARGET != 'staging'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          # The full ref name creates the branch on the first go.
+          print_promotion_steps() {
+            echo "Fix: promote in order, on the founder's go."
+            echo "  1. git fetch origin && git push origin ${GITHUB_SHA}:refs/heads/preprod"
+            echo "  2. Wait for the Deploy run on preprod to go green."
+            echo "  3. Re-run this workflow: prod already holds ${GITHUB_SHA}."
+          }
+
+          # compare/<commit>...<branch> answers ahead or identical when the
+          # branch holds the commit, behind or diverged when it does not.
+          compare_to() {
+            gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...$1" --jq .status 2>&1
+          }
+
+          if ! tip=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${GITHUB_REF_NAME}" --jq .object.sha 2>&1); then
+            echo "GitHub did not return the commit ${GITHUB_REF_NAME} holds:"
+            echo "${tip}"
+            echo "Nothing is deployed to ${TARGET}. Re-run this workflow."
+            exit 1
+          fi
+          if [ "${tip}" != "${GITHUB_SHA}" ]; then
+            echo "This run carries ${GITHUB_SHA}."
+            echo "${GITHUB_REF_NAME} now holds ${tip}."
+            echo "A re-run deploys the commit of its run, so this one would put"
+            echo "another release on ${TARGET} than the branch holds."
+            echo "Nothing is deployed to ${TARGET}."
+            echo
+            echo "Fix: re-run the latest Deploy run on ${GITHUB_REF_NAME} instead."
+            exit 1
+          fi
+
+          if [ "${TARGET}" = preprod ]; then
+            if ! status=$(compare_to main); then
+              echo "GitHub did not say whether ${GITHUB_SHA} is on main:"
+              echo "${status}"
+              echo "Nothing is deployed to preprod. Re-run this workflow."
+              exit 1
+            fi
+            if [ "${status}" != ahead ] && [ "${status}" != identical ]; then
+              echo "preprod only takes a commit that is on main."
+              echo "${GITHUB_SHA} is not on main (main compared to it: ${status:-no answer})."
+              echo "Nothing is deployed to preprod."
+              echo
+              echo "Fix: land the change on main through a pull request, then promote"
+              echo "the commit the acceptance journal names:"
+              echo "  git fetch origin && git push origin <sha>:refs/heads/preprod"
+              echo "git rejects that push while preprod holds a commit <sha> lacks."
+              echo "Moving preprod back is then a force push, and the founder's call."
+              exit 1
+            fi
+            echo "${GITHUB_SHA} is on main. preprod takes it."
+            exit 0
+          fi
+
+          rule="prod takes a commit preprod holds, after its Deploy run went green there."
+
+          if ! status=$(compare_to preprod); then
+            case "${status}" in
+              *"HTTP 404"*)
+                echo "${rule}"
+                echo "The preprod branch does not exist, so no rehearsal has run."
+                echo "Nothing is deployed to prod."
+                echo
+                print_promotion_steps
+                ;;
+              *)
+                echo "GitHub did not say whether preprod holds ${GITHUB_SHA}:"
+                echo "${status}"
+                echo "Nothing is deployed to prod. Re-run this workflow."
+                ;;
+            esac
+            exit 1
+          fi
+
+          if [ "${status}" != ahead ] && [ "${status}" != identical ]; then
+            echo "${rule}"
+            echo "preprod does not hold ${GITHUB_SHA} (preprod compared to it: ${status:-no answer})."
+            echo "Nothing is deployed to prod."
+            echo
+            print_promotion_steps
+            echo "git rejects the push of step 1 while preprod holds a commit this"
+            echo "one lacks. Moving preprod back is then a force push, and the"
+            echo "founder's call."
+            exit 1
+          fi
+
+          runs="repos/${GITHUB_REPOSITORY}/actions/workflows/deploy.yml/runs"
+          if ! green=$(gh api "${runs}?branch=preprod&head_sha=${GITHUB_SHA}&status=success&per_page=1" --jq .total_count); then
+            echo "GitHub did not list the Deploy runs on preprod for ${GITHUB_SHA}."
+            echo "Nothing is deployed to prod. Re-run this workflow."
+            exit 1
+          fi
+          if ! [ "${green}" -ge 1 ] 2>/dev/null; then
+            echo "${rule}"
+            echo "preprod holds ${GITHUB_SHA},"
+            echo "and no Deploy run on preprod went green for it."
+            echo "Nothing is deployed to prod."
+            echo
+            echo "Fix: open the Deploy runs on preprod and find this commit."
+            echo "Running: wait for green, then re-run this workflow."
+            echo "Red: fix the cause on main, then promote again, preprod first."
+            echo "No run: preprod moved past this commit without deploying it."
+            echo "Promote the commit preprod deployed green instead."
+            exit 1
+          fi
+
+          echo "preprod holds ${GITHUB_SHA} and its Deploy run went green there. prod takes it."
 
       - name: Authenticate to Google Cloud (no key, OIDC from this run)
         id: auth

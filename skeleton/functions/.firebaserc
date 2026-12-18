@@ -2,6 +2,7 @@
   "projects": {
     "default": "{{FIREBASE_STAGING}}",
     "staging": "{{FIREBASE_STAGING}}",
+    "preprod": "{{FIREBASE_PREPROD}}",
     "prod": "{{FIREBASE_PROD}}"
   }
 }

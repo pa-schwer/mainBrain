@@ -11,6 +11,7 @@
   "copy_language": "US English",
   "html_lang": "en",
   "firebase_staging": "acme-staging",
+  "firebase_preprod": "acme-preprod",
   "firebase_prod": "acme-prod",
   "repos": ["site", "functions", "app", "lib"],
   "needs": ["motion", "design", "logo", "marketing-copy", "conversion", "experiments"],
@@ -20,7 +21,7 @@
     { "name": "STRIPE_WEBHOOK_SECRET", "service": "Stripe", "used_by": "functions", "needed_from": "the billing cycle" }
   ],
   "services": [
-    { "name": "Stripe", "staging": "test mode", "prod": "live mode", "secrets": ["STRIPE_SECRET", "STRIPE_WEBHOOK_SECRET"], "where": "dashboard.stripe.com → Developers" }
+    { "name": "Stripe", "staging": "test mode", "preprod": "test mode", "prod": "live mode", "secrets": ["STRIPE_SECRET", "STRIPE_WEBHOOK_SECRET"], "where": "dashboard.stripe.com → Developers" }
   ],
   "board": { "project": "https://www.notion.so/acme-00000000000000000000000000000000", "specs": "collection://00000000-0000-0000-0000-000000000000" }
 }

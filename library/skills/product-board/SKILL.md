@@ -74,7 +74,7 @@ one of them gets a question naming the empty section.
 | Questions | waits. The founder answers under each question and moves the card back to Ready. If the founder answers in the chat instead, copy each answer under its question, then set Stage to Building. |
 | Building | adds each pull request to Pull requests when it opens, with `SPEC-n` in the title so the pull request points back. Updates Last update when a pull request merges. |
 | Staging | arrives here from Building when the staging deploy is green and the journal from `docs/acceptance/TEMPLATE.md` is on `main`, with a check for every row of the card's Test table: set Staging URL, Journal, Stage, and Last update to "On staging, journal ready to walk". Then tell the founder. A blocking ko sends the card back to Building, with the ko under Dev notes. A ko that does not block goes to `docs/bugs.md`, and to a new card of Type Fix at Idea if the founder wants it tracked. |
-| Live | on go prod, after the promotion in `docs/workflow.md`: set Stage, Shipped, Last update to "Live, `<prod commit>`", and a Dev notes line saying what shipped. |
+| Live | on go prod, after the promotion in `docs/workflow.md`. The go starts the rehearsal on preprod and the card stays at Staging: set Last update to "Go given, rehearsal on preprod". When the rehearsal is green and prod is deployed, set Stage, Shipped, Last update to "Live, `<prod commit>`", and a Dev notes line saying what shipped. A red rehearsal sends the card back to Building: Last update says what failed, with the detail under Dev notes; prod is untouched. |
 | Dropped | nothing. Only the founder drops a card. |
 
 ## Global cards and sub-cards

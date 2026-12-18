@@ -4,9 +4,9 @@
 //
 // Workers Builds runs `npm run build` on each push, then `npx wrangler
 // deploy` on the production branch and `npx wrangler preview` on any other.
-// The production branch is `prod`, and `main` is a Preview, which is
-// staging; until the first go prod creates `prod`, `main` is production
-// (HANDOFF.md C1).
+// The production branch is `prod`. `main` is a Preview, which is staging,
+// and `preprod` is a Preview, which is preprod. Until the first go prod
+// creates `preprod` and `prod`, `main` is production (HANDOFF.md C1).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "{{PROJECT}}-site",

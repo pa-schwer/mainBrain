@@ -47,19 +47,25 @@ into a component with no converter, and a latency metric is a subtraction.
 `src/lib/firebase.ts` holds initialization and three handles. No query, no
 rule, no derived value.
 
-Config comes from four `VITE_FIREBASE_*` variables in `.env.staging` and
-`.env.production`, both committed. These are public values that ship inside
-the bundle by design; the security boundary is `firestore.rules` in the
-functions repo: an account reads only its own subtree, and nothing is
-client-writable. The values are blank until HANDOFF.md step F5 is done;
-the client throws at startup naming the missing ones.
+Config comes from four `VITE_FIREBASE_*` variables in `.env.staging`,
+`.env.preprod` and `.env.production`, all three committed. These are
+public values that ship inside the bundle by design; the security boundary
+is `firestore.rules` in the functions repo: an account reads only its own
+subtree, and nothing is client-writable. The values are blank until
+HANDOFF.md step F5 is done; the client throws at startup naming the
+missing ones.
 
-`scripts/build.mjs` picks the file by branch. `prod` builds with
+Each file names one Firebase project, and each project holds its own
+database. A build reads one database and no other.
+
+`scripts/build.mjs` picks the file by branch. `preprod` builds with
+`.env.preprod` ({{FIREBASE_PREPROD}}). `prod` builds with
 `.env.production` ({{FIREBASE_PROD}}). Every other branch, and a local
 machine with no branch variable, builds with `.env.staging`
-({{FIREBASE_STAGING}}). The default is staging on purpose: a build that
-cannot tell where it is must not point at prod. `npm run dev` runs in
-staging mode for the same reason.
+({{FIREBASE_STAGING}}). The match on the branch name is exact:
+`preprod-fix` builds with `.env.staging`. The default is staging on
+purpose: a build that cannot tell where it is must not point at prod, nor
+at preprod. `npm run dev` runs in staging mode for the same reason.
 
 A real secret never appears here. Secrets live in Firebase Secret Manager
 and are read by Cloud Functions alone.
@@ -74,10 +80,13 @@ Firestore imports it.
 as static files, single-page-application handling so the client router owns
 every path that is not a file. Workers Builds runs `npm run build` on
 every push, then `npx wrangler deploy` on the production branch and
-`npx wrangler preview` on any other. The production branch is `prod`,
-and `main` is a Preview, which is staging. Until the first go prod
-creates `prod`, `main` is the production branch, and staging is served at
-the Worker's own `workers.dev` address (`HANDOFF.md` C1). Setup is in
+`npx wrangler preview` on any other. The production branch is `prod`.
+`main` is a Preview, which is staging. `preprod` is a Preview too, which
+is preprod: Cloudflare serves it at
+`preprod-{{PROJECT}}-app.<subdomain>.workers.dev`, and it reads
+{{FIREBASE_PREPROD}}. Until the first go prod creates `preprod` and
+`prod`, `main` is the production branch, and staging is served at the
+Worker's own `workers.dev` address (`HANDOFF.md` C1). Setup is in
 `HANDOFF.md`.
 
 ## Design tokens
@@ -109,9 +118,12 @@ bash scripts/no-hardcoded-tokens.sh
   `exactOptionalPropertyTypes`, `noUnusedLocals` and `verbatimModuleSyntax`
   are on.
 - Conventional commits.
-- `main` deploys to staging. `prod` deploys to prod and only moves on the
-  founder's go after a staging test. Features go through a pull request
-  that Claude merges when CI is green.
+- `main` deploys to staging. `preprod` deploys to preprod and moves by
+  fast-forward from `main`, on the founder's go after a staging test.
+  `prod` deploys to prod and moves by fast-forward from `preprod`, once
+  the rehearsal on preprod is green. No commit lands on `preprod` or
+  `prod` any other way. Features go through a pull request that Claude
+  merges when CI is green.
 - The working agreement in `{{PROJECT}}-ops/docs/workflow.md` applies here
   in full.
 - Substantial work runs under `unlazy`, read by path from

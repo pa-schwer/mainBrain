@@ -76,11 +76,13 @@ or pasted into an issue. `scripts/bootstrap.sh` does not touch them.
 
 - TypeScript strict everywhere.
 - Conventional commits.
-- `main` deploys to staging. `prod` deploys to prod and only moves on the
-  founder's go after a staging test. Every change goes through a pull
-  request that Claude opens and merges when the gates are green, without
-  asking. Delivered means on `main`. The founder is asked one thing, go
-  prod. See `docs/workflow.md`.
+- Three environments, one database each. `main` deploys to staging.
+  `preprod` deploys to preprod and only moves on the founder's go after a
+  staging test. `prod` deploys to prod and only moves once the rehearsal
+  on preprod is green. Every change goes through a pull request that
+  Claude opens and merges when the gates are green, without asking.
+  Delivered means on `main`. The founder is asked one thing, go prod. See
+  `docs/workflow.md`.
 - All copy in {{COPY_LANGUAGE}}, by the rules in `BRAND.md`. Read that file in
   full before writing anything a user will read.
 - Design tokens are never hardcoded. They come from `docs/design-system.md`,
@@ -111,10 +113,13 @@ or pasted into an issue. `scripts/bootstrap.sh` does not touch them.
 
 `docs/workflow.md` is the working agreement: the founder specs with a
 mockup and tests on staging, Claude builds and merges, one human decision
-remains and it is go prod. Every release to staging comes with an
+remains and it is go prod. On the go, Claude promotes the tested commit
+from `main` to `preprod`, rehearses the release there, and promotes it to
+`prod` when the rehearsal is green. Every release to staging comes with an
 acceptance journal in `docs/acceptance/`, written from the template there.
-Prod waits for a filled journal. One goal per session. Findings outside
-that goal go to `docs/bugs.md` as one line and are left alone.
+Prod waits for a filled journal and a green rehearsal. One goal per
+session. Findings outside that goal go to `docs/bugs.md` as one line and
+are left alone.
 
 {{DESIGN_SECTION}}## Product board
 

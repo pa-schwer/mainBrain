@@ -139,7 +139,7 @@ green does not merge.
   Claude opens and merges when the checks are green, without asking.
 - A change to the skeleton says why in `docs/decisions.md`, one line.
 - The stack itself (Astro, Firebase, Vite, Cloudflare Workers, the
-  two-environment workflow) is a decision recorded in `docs/decisions.md`.
+  three-environment workflow) is a decision recorded in `docs/decisions.md`.
   Adding a kind of repo is a new `skeleton/<kind>/` plus a `PURPOSE` and
   `FORBIDDEN` line in `spawn.py`, and its own CI template.
 - Subagents run in parallel, here and in every spawned repo. A session

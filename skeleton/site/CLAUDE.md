@@ -68,11 +68,12 @@ names it.
 as static files. Cloudflare marks the older Pages flow as legacy, so this
 is the Workers Builds path: on every push Cloudflare runs `npm run build`,
 then `npx wrangler deploy` on the production branch and
-`npx wrangler preview` on any other. The production branch is `prod`, and
-`main` is a Preview, which is staging. Until the first go prod creates
-`prod`, `main` is the production branch, and staging is served at the
-Worker's own `workers.dev` address (`HANDOFF.md` C1). Setup is in
-`HANDOFF.md`.
+`npx wrangler preview` on any other. The production branch is `prod`.
+`main` is a Preview, which is staging. `preprod` is a Preview, which is
+preprod, at `preprod-<worker>.<subdomain>.workers.dev`. Until the first go
+prod creates `preprod` and `prod`, `main` is the production branch, and
+staging is served at the Worker's own `workers.dev` address (`HANDOFF.md`
+C1). Setup is in `HANDOFF.md`.
 
 `public/_headers` applies; Workers Static Assets reads it.
 
@@ -95,9 +96,11 @@ of the Vite types make `astro check` fail on the Tailwind plugin.
 
 - TypeScript strict, through `astro/tsconfigs/strict`.
 - Conventional commits.
-- `main` deploys to staging. `prod` deploys to prod and only moves on the
-  founder's go after a staging test. Features go through a pull request
-  that Claude merges when CI is green.
+- `main` deploys to staging, `preprod` to preprod, `prod` to prod. The
+  founder tests on staging and says go. The session then fast-forwards
+  `preprod` from `main`, and `prod` from `preprod` once the rehearsal on
+  preprod is green. No commit reaches `preprod` or `prod` any other way.
+  Features go through a pull request that Claude merges when CI is green.
 - The working agreement in `{{PROJECT}}-ops/docs/workflow.md` applies here
   in full.
 - Substantial work runs under `unlazy`, read by path from

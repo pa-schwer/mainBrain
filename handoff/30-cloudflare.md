@@ -26,14 +26,23 @@ For each repo below, the same settings:
 
 The form has no production-branch field: it takes the repository's
 default branch, `main`, and Settings → Build → Production branch lists
-only branches that exist. `prod` does not, until the first go prod. So
-until then `main` is the production branch, built with staging values
-(only `prod` builds for prod) and served at
-`<worker>.<subdomain>.workers.dev`. Every other branch builds a Preview.
+only branches that exist. `prod` does not, until the first go prod,
+which creates `preprod` and `prod`. So until then `main` is the
+production branch, built with staging values (only `prod` builds for
+prod) and served at `<worker>.<subdomain>.workers.dev`. Every branch
+other than the production branch builds a Preview.
 
 At the first go prod, once `prod` exists: Settings → Build → Production
-branch → `prod`, then one push to `main`. From then on `main` is a
-Preview, which is staging, at `main-<worker>.<subdomain>.workers.dev`.
+branch → `prod`. The push that created `prod` built it as a Preview, so
+start its production build once: Settings → Build → Deploy Hooks, create
+a hook for `prod`, send one `POST` to its URL, then delete the hook (the
+URL deploys for whoever holds it). Check: the latest build of `prod` ends
+with a deploy and no `Preview URL:`, and
+`https://<worker>.<subdomain>.workers.dev` serves it. From then on every
+push to `prod` is a production build, and `main` is a Preview from its
+next push, which is staging, at `main-<worker>.<subdomain>.workers.dev`.
+`preprod` is a Preview from its first push, which is the rehearsal, at
+`preprod-<worker>.<subdomain>.workers.dev`.
 
 Preview builds live under Settings → Build → **Previews Base**: the
 switch "Builds for Preview branches" and the Preview command. A session

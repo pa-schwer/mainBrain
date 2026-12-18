@@ -8,6 +8,7 @@ Structure, config and conventions. No feature code.
 - [ ] Every step in `HANDOFF.md` checked off
 - [ ] CI green on every repo, `schema` job included
 - [ ] First green deploy to staging
+- [ ] First green deploy to preprod
 - [ ] First green deploy to prod
 
 ## Next — first feature cycle

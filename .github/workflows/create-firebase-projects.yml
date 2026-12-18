@@ -1,7 +1,7 @@
 name: Create Firebase projects
 
-# Provisions the staging and prod Firebase projects of a spawned project:
-# HANDOFF.md F1 to F5 with no click. A session triggers it; a human
+# Provisions the staging, preprod and prod Firebase projects of a spawned
+# project: HANDOFF.md F1 to F5 with no click. A session triggers it; a human
 # approves the run (the `provisioning` environment requires a reviewer);
 # the workflow acts with a Google Cloud identity the session cannot have.
 #
@@ -24,6 +24,11 @@ on:
         required: false
         default: ""
         type: string
+      preprod_id:
+        description: "Google Cloud project id for preprod (empty: <slug>-preprod)"
+        required: false
+        default: ""
+        type: string
       prod_id:
         description: "Google Cloud project id for prod (empty: <slug>-prod)"
         required: false
@@ -40,12 +45,17 @@ on:
         default: ""
         type: string
       app_repo:
-        description: "owner/name of the app repo, receives .env.staging and .env.production (empty: print instead)"
+        description: "owner/name of the app repo, receives .env.staging, .env.preprod and .env.production (empty: print instead)"
         required: false
         default: ""
         type: string
       budget_staging:
         description: "Monthly budget for staging, in the billing currency"
+        required: true
+        default: "10"
+        type: string
+      budget_preprod:
+        description: "Monthly budget for preprod, in the billing currency"
         required: true
         default: "10"
         type: string
@@ -111,10 +121,11 @@ jobs:
 
       - run: npm install -g firebase-tools@14
 
-      - name: Provision staging and prod
+      - name: Provision staging, preprod and prod
         env:
           PROJECT: ${{ inputs.project }}
           STAGING_ID: "${{ inputs.staging_id || format('{0}-staging', inputs.project) }}"
+          PREPROD_ID: "${{ inputs.preprod_id || format('{0}-preprod', inputs.project) }}"
           PROD_ID: "${{ inputs.prod_id || format('{0}-prod', inputs.project) }}"
           REGION: ${{ inputs.region }}
           FOLDER_ID: ${{ vars.GCP_FOLDER_ID }}
@@ -122,6 +133,7 @@ jobs:
           FUNCTIONS_REPO: ${{ inputs.functions_repo }}
           APP_REPO: ${{ inputs.app_repo }}
           BUDGET_STAGING: ${{ inputs.budget_staging }}
+          BUDGET_PREPROD: ${{ inputs.budget_preprod }}
           BUDGET_PROD: ${{ inputs.budget_prod }}
           GH_TOKEN: ${{ secrets.REPO_ADMIN_TOKEN }}
         run: bash scripts/provision-firebase.sh
