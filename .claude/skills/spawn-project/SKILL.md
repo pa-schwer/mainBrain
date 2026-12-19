@@ -137,6 +137,14 @@ Three steps above change:
 - 4 and 4b: skip both. The two workflows act on the founder's accounts;
   the guide takes the reader through `HANDOFF.md` by hand.
 
+A kit carries a licence. Ask the two names `docs/questionnaire.md`
+section 7 lists, unless the founder gave them, and write them under
+`licence` in the answers file. The spawn prints one line that starts
+with `licence`: the id and both names. Give that line to the founder in
+the handover and tell them to keep it, since it tells which recipient a
+copy came from. One spawn is one recipient: a second person gets a second
+spawn. A founder who wants no licence says so; then leave the key out.
+
 Then pack:
 
 ```bash

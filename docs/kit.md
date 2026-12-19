@@ -6,11 +6,12 @@ that person's language. The zip can carry a lock: it installs once with no
 question, and every later installation asks for a code that only the
 founder issues.
 
-Three parts make it:
+Four parts make it:
 
 | Part | Where | What it does |
 |---|---|---|
 | The guide | `guide/<language>/`, assembled by `spawn.py` | the tutorial the person follows: install, GitHub, the databases, Cloudflare, then the method with Claude Code |
+| The licence | `guide/<language>/LICENCE.md`, written by `spawn.py` | the terms the person receives the kit under, in every repo, with an id that marks that one recipient |
 | The packer | `scripts/kit.py` | zips a workspace, registers a locked kit, issues codes, lists what was installed |
 | The activation service | `kit/worker/` | a Cloudflare Worker and its D1 database: the one place that knows a kit was already installed |
 
@@ -34,9 +35,55 @@ no link to the founder's Notion board: `spawn.py` refuses `guide` and
 own board from the `docs/board.md` that travels in the ops repo.
 
 A new language is a new folder under `guide/`, with the same file
-numbers, and one line in `GUIDE_FILE` in `scripts/spawn.py`. The numbers
-`30`, `31`, `40` and `41` decide which chapters a stack takes
-(`GUIDE_WHEN`).
+numbers and its own `LICENCE.md`, and one line in `GUIDE_FILE` in
+`scripts/spawn.py`. A part is a file named `NN-<name>.md`. The numbers
+listed in `GUIDE_WHEN` decide which parts a workspace takes: the
+chapters of its stack, and `01`, which names the licence.
+
+## The licence and the mark
+
+A zip that was installed is a folder, and a folder copies. The lock does
+not reach there. Two things do: terms the reader received the kit under,
+and a mark that tells which reader a copy came from.
+
+```json
+"guide": "fr",
+"licence": { "from": "<who grants it>", "to": "<who receives the kit>" }
+```
+
+With `licence` in the answers, the generator writes `LICENCE.md` at the
+workspace root and at the root of every repo, from
+`guide/<language>/LICENCE.md`. The text grants one person the use of the
+kit for their own project and forbids handing it on: the zip, a copy of
+the folder, a public repo. What the reader builds with it is theirs.
+Vendored components keep their own `LICENSE`. The text is a plain one,
+written here and by no lawyer: a founder who sells kits has theirs read
+it, and edits the file under `guide/`.
+
+The generator draws one id per spawn, `K-XXXX-XXXX-XXXX`, and prints it
+with both names. The id is the mark, and it sits in four places:
+
+- `LICENCE.md`, in every repo, inside the first commit;
+- the message of every first commit, as a `Kit-Licence:` line, so it
+  stays in the history of a repo whose licence file was deleted;
+- the ops repo's `.mainbrain/manifest.json` and `answers.json`;
+- the guide, which tells the reader the kit carries it.
+
+The licence says so too: a mark the reader is told about deters, and a
+hidden one would be a trap. Keep the line the spawn prints, or the answers
+file: with every name stripped from a copy, the id in its history still
+names the recipient to the founder who kept that line.
+
+One spawn is one recipient. The same project for a second person is a
+second spawn with their name, and a second id. `"id"` in `licence` keeps
+an id across a re-spawn of the same kit.
+
+What the mark does not do: a reader who rewrites the history and deletes
+the files removes it. It deters a copy, it does not prevent one, and a
+licence is enforced by its holder, not by this repo.
+
+`licence` needs `guide`: the text exists in the guide's language. Left
+out, nothing of it is written.
 
 ## Making a kit
 

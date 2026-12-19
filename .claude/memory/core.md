@@ -58,6 +58,8 @@ A workspace leaves as one zip with a French guide (`"guide": "fr"`,
 `DEMARRAGE.md`), and a lock on request: free once, then a code the
 founder issues, counted by a Worker and its D1 database that only the
 founder deploys. The reader has no mainBrain. [2026-12-18]
+The lock ends at the installation. A licence in every repo and an id per
+recipient (`licence` in the answers) answer a copy. [2026-12-19]
 → docs/kit.md, topics/kit.md
 
 ## Product board
