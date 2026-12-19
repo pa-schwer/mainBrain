@@ -52,6 +52,14 @@ one `PUBLIC_API_BASE` for every Preview, so it does not pick its back
 end by branch yet. [2026-12-18]
 → docs/decisions.md, skeleton/ops/docs/workflow.md, topics/promotion.md
 
+## Kit
+
+A workspace leaves as one zip with a French guide (`"guide": "fr"`,
+`DEMARRAGE.md`), and a lock on request: free once, then a code the
+founder issues, counted by a Worker and its D1 database that only the
+founder deploys. The reader has no mainBrain. [2026-12-18]
+→ docs/kit.md, topics/kit.md
+
 ## Product board
 
 Specs live on a Notion board shared by every project; the product-board

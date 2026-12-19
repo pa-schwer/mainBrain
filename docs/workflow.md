@@ -20,6 +20,9 @@ there is no staging and no prod here. A change is delivered when it is on
 - `check-library.sh`: catalog versus disk, placeholders versus `spawn.py`,
   JSON parses, shell and python compile.
 - the example spawn, end to end, with installs, in CI.
+- `check-kit.sh`: the guide rendered for every shape of stack, what a
+  zip carries and refuses, the activation logic, and the lock end to end
+  against the local Worker.
 - security-guidance on every edit, turn and commit: this repo is public,
   and its rules in `.claude/claude-security-guidance.md` say what may not
   appear here.

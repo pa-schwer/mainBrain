@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKELETON = ROOT / "skeleton"
 SHARED = SKELETON / "_shared"
 HANDOFF = ROOT / "handoff"
+GUIDE = ROOT / "guide"
 LIBRARY = ROOT / "library"
 
 KINDS = ("ops", "site", "functions", "app", "lib")
@@ -67,6 +68,34 @@ FIREBASE = {"functions", "app"}
 
 # Skeleton paths a kind carries only when the project answered the need.
 NEED_PATHS = {"ops": {"design": ("design/", ".impeccable/")}}
+
+# The getting-started guide a kit carries (docs/kit.md): the language the
+# answers name under `guide`, and the file it becomes in the workspace.
+GUIDE_FILE = {"fr": "DEMARRAGE.md"}
+
+# A guide part goes in whatever the stack, unless its number is listed
+# here: then the answers decide. A part names a HANDOFF step only where
+# write_handoff renders that step (G4 in 21, F4 in 32, F5 in 33 and 45,
+# F6 in 34). 35 is the app with no functions repo, whose HANDOFF.md still
+# carries F4. A language keeps the numbers and translates the rest.
+GUIDE_WHEN = {
+    "21": lambda a: len(a["repos"]) > 1,
+    "30": lambda a: bool(FIREBASE & set(a["repos"])),
+    "31": lambda a: not FIREBASE & set(a["repos"]),
+    "32": lambda a: "functions" in a["repos"],
+    "33": lambda a: "app" in a["repos"],
+    "34": lambda a: bool(FIREBASE & set(a["repos"]) and a["secrets"]),
+    "35": lambda a: "app" in a["repos"] and "functions" not in a["repos"],
+    "40": lambda a: bool(FRONTEND & set(a["repos"])),
+    "41": lambda a: not FRONTEND & set(a["repos"]),
+    "45": lambda a: "app" in a["repos"],
+}
+
+BOARD_COPY_NOTE = """<!-- Copied from mainBrain when this workspace was spawned for a kit. Read
+     `library/skills/` as `.claude/skills/` and `skeleton/ops/docs/` as
+     `docs/`; "this repo" in the text below is mainBrain. -->
+
+"""
 
 # The answers carry the board links when spawn-project put the project on
 # the Notion board before the generator ran (docs/board.md).
@@ -115,6 +144,12 @@ def load_answers(path: Path) -> dict:
     answers.setdefault("secrets", [])
     answers.setdefault("services", [])
     answers.setdefault("board", {})
+    answers.setdefault("guide", "")
+    if answers["guide"] and answers["guide"] not in GUIDE_FILE:
+        raise SystemExit(f"guide names a language with no guide yet. Known: {', '.join(GUIDE_FILE)}")
+    # A kit goes to a person who cannot open the founder's Notion.
+    if answers["guide"] and answers["board"]:
+        raise SystemExit("guide and board together: a kit's reader builds their own board. Leave board out.")
     return answers
 
 
@@ -187,6 +222,7 @@ def build_values(a: dict, entries: list[dict], today: str) -> dict[str, str]:
         "BOARD_PROJECT": a["board"].get("project") or NOT_ON_BOARD,
         "BOARD_SPECS": a["board"].get("specs") or NOT_ON_BOARD,
         "DESIGN_SECTION": design_section(a),
+        "GUIDE_NOTE": guide_note(a),
         "STATIC_UI_RULE": static_ui_rule(a),
         "SCHEMA_JOB": "",  # per repo, set in render_repo
         "REPO_NAME": "",
@@ -223,6 +259,28 @@ A mockup reaches the founder, or a card's Design link, once
 screen built from it matches it: the design system wins over the
 mockup, and the mockup wins over taste.
 
+"""
+
+
+def guide_note(a: dict) -> str:
+    """Two paragraphs of the ops CLAUDE.md, for a workspace that leaves as a kit."""
+    if not a["guide"]:
+        return ""
+    return f"""
+`{GUIDE_FILE[a["guide"]]}` walks the same road for the person who received this
+workspace as a kit, in that person's language: the installation, GitHub,
+the databases, Cloudflare, then how to work with Claude Code. When they
+ask where to start, take them through it one step at a time, in the
+guide's language, and open `HANDOFF.md` for the detail and the proof of
+each step.
+
+A kit travels without mainBrain, which stays with the person who supplied
+it. Where this file asks for a mainBrain pull request or a mainBrain
+script and the session cannot reach that repository, write the change as
+one line in `docs/decisions.md` ending with `upstream owed`, and go on.
+The board's recipe travels with the kit as `docs/board.md`: a session
+builds the reader's board from it once, in their own Notion, then links
+this project by the product-board skill, "Putting a project on the board".
 """
 
 
@@ -468,8 +526,8 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
         proofs.append(("G4", f"`schema matches {p}-ops` green", ", ".join(repo_name(p, k) for k in product) + " → Actions"))
     if firebase:
         proofs += [
-            ("F1", "the three projects open in the console", "console.firebase.google.com"),
-            ("F2", "Plan: Blaze, one budget per project", "Usage and billing; Billing → Budgets"),
+            ("F1", "the three projects open in the console, each with its database", "console.firebase.google.com"),
+            ("F2", "Plan: Blaze, a bucket under Storage, one budget per project", "Usage and billing; Storage; Billing → Budgets"),
             ("F3", "the two API pages say enabled in each of the three projects", "console.developers.google.com"),
         ]
         if "functions" in repos:
@@ -553,6 +611,28 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
     (ws / repo_name(p, "ops") / "HANDOFF.md").write_text(text, encoding="utf-8")
 
 
+# ------------------------------------------------------------------- guide
+def write_guide(ws: Path, a: dict, values: dict[str, str]) -> str:
+    """Assemble guide/<language>/ into the file a kit's reader opens first."""
+    parts = [
+        path for path in sorted((GUIDE / a["guide"]).glob("*.md"))
+        if GUIDE_WHEN.get(path.name[:2], lambda _: True)(a)
+    ]
+    name = GUIDE_FILE[a["guide"]]
+    text = "\n".join(render(path.read_text(encoding="utf-8"), values, path.name).rstrip() + "\n" for path in parts)
+    left = leftovers(text)
+    if left:
+        raise SystemExit(f"{name}: unresolved placeholder(s) {', '.join(left)}")
+    # Same two places as HANDOFF.md, for the same reason.
+    ops = ws / repo_name(a["project"], "ops")
+    (ws / name).write_text(text, encoding="utf-8")
+    (ops / name).write_text(text, encoding="utf-8")
+    # The reader has no mainBrain to read the board's recipe in.
+    recipe = (ROOT / "docs/board.md").read_text(encoding="utf-8")
+    (ops / "docs/board.md").write_text(BOARD_COPY_NOTE + recipe, encoding="utf-8")
+    return name
+
+
 def write_push_script(ws: Path, a: dict) -> None:
     adopted = set(a["adopted"])
     names = [repo_name(a["project"], k) for k in a["repos"] if k not in adopted]
@@ -572,9 +652,11 @@ failed=0
 for repo in {' '.join(names)}; do
   echo "== $repo"
   if ! git -C "$repo" push -u origin main; then
-    echo "   push failed. A remote that G1 created with a README: recreate it"
-    echo "   empty and re-run. A remote with a real history predates the spawn:"
-    echo "   never recreate it; list its kind under adopted and re-spawn."
+    echo "   push failed. Read the line above. An authentication or permission"
+    echo "   error: sign Git in as the owner (HANDOFF.md, G3). A remote that G1"
+    echo "   created with a README: recreate it empty and re-run. A remote with a"
+    echo "   real history predates the spawn: never recreate it; list its kind"
+    echo "   under adopted and re-spawn."
     failed=$((failed + 1))
   fi
 done
@@ -706,7 +788,10 @@ def main(argv: list[str]) -> int:
 
     write_handoff(ws, a, values, entries)
     write_push_script(ws, a)
-    print("written   HANDOFF.md, push-all.sh")
+    written = ["HANDOFF.md", "push-all.sh"]
+    if a["guide"]:
+        written.append(write_guide(ws, a, values))
+    print(f"written   {', '.join(written)}")
 
     failed = 0
     if not args.no_install:

@@ -70,8 +70,8 @@ done <<< "$sections"
 
 echo
 echo "== templates =="
-# Every placeholder in skeleton/, handoff/ and library/harness/ is one
-# spawn.py can fill. The list is read from spawn.py itself, so a new
+# Every placeholder in skeleton/, handoff/, guide/ and library/harness/ is
+# one spawn.py can fill. The list is read from spawn.py itself, so a new
 # placeholder needs a value before it can be used.
 python3 - "$ROOT" <<'PY' || fails=$((fails + 1))
 import re, sys
@@ -80,7 +80,7 @@ root = Path(sys.argv[1])
 src = (root / "scripts/spawn.py").read_text()
 known = set(re.findall(r'"([A-Z][A-Z0-9_]+)":', src)) | set(re.findall(r'hv\["([A-Z0-9_]+)"\]', src)) | set(re.findall(r'values\["([A-Z0-9_]+)"\]', src)) | {"REPO_NAME", "SCHEMA_JOB"}
 bad = 0
-for folder in ("skeleton", "handoff", "library/harness"):
+for folder in ("skeleton", "handoff", "guide", "library/harness"):
     for path in (root / folder).rglob("*"):
         if path.is_dir():
             continue
@@ -103,7 +103,7 @@ while IFS= read -r f; do
 done < <(find "$ROOT/library" "$ROOT/examples" "$ROOT/.claude" -name '*.json' -not -path '*/node_modules/*' 2>/dev/null)
 while IFS= read -r f; do
   bash -n "$f" || fail "$f has a syntax error"
-done < <(find "$ROOT/scripts" "$ROOT/skeleton" "$ROOT/library/harness" "$ROOT/.claude" -name '*.sh' 2>/dev/null)
+done < <(find "$ROOT/scripts" "$ROOT/skeleton" "$ROOT/library/harness" "$ROOT/kit" "$ROOT/.claude" -name '*.sh' 2>/dev/null)
 python3 -m py_compile "$ROOT"/scripts/*.py || fail "a python script does not compile"
 echo "  ok  json parses, shell and python compile"
 

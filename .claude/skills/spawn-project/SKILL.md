@@ -24,7 +24,9 @@ section:
 4. needs: every skill question, as yes/no;
 5. secrets and services: "which third-party services, and what secret
    names will the back end read?" with the reminder that a value never
-   enters the chat.
+   enters the chat;
+6. the kit, only when the workspace goes to another person: the language
+   they read (`guide`, `fr` today) and whether the zip carries the lock.
 
 If the user has already answered some of it in the request, do not ask
 again.
@@ -123,6 +125,34 @@ says it is approved or when you are next asked. Green means `HANDOFF.md`
 F1 to F5 are done for the three projects: staging, preprod, prod. Red with a name "is not set" means
 `docs/gcp-provisioning.md` was never done: say so, point at it, and leave
 F1 to F5 to the manual path.
+
+## 4c. A workspace that leaves as a kit
+
+When the answers carry `guide`, the workspace goes to another person as
+one zip (`docs/kit.md`), and that person works on their own accounts.
+Three steps above change:
+
+- 2b: leave `board` out. The founder's board is not theirs; the kit
+  carries the recipe, and their first session builds their own.
+- 4 and 4b: skip both. The two workflows act on the founder's accounts;
+  the guide takes the reader through `HANDOFF.md` by hand.
+
+Then pack:
+
+```bash
+python3 scripts/kit.py pack <parent>/<project> --no-lock
+```
+
+For the lock, `--service <url>` replaces `--no-lock`. It needs the
+activation service deployed (`docs/kit.md`, "Deploying the service,
+once") and `CLOUDFLARE_ACCOUNT_ID` and `KIT_D1_DATABASE_ID` in the
+session's environment. When one is missing, say so in one line, name
+that section, and pack unlocked only on the founder's yes: an unlocked
+zip opens for anyone who holds it.
+
+Send the zip to the founder as a file. For a locked kit, give the kit id
+and the one command that issues a code for it:
+`python3 scripts/kit.py code <kit id>`.
 
 ## 5. Hand over
 

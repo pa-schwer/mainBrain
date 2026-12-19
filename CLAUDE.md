@@ -33,9 +33,11 @@ mainBrain/
 │   ├── commands/     mem
 │   └── harness/      settings, hook, session-context, security guidance and patterns
 ├── handoff/        the human steps, one section per service, rendered per stack
-├── scripts/        spawn, skills, upstream, check-library, check-drift
+├── guide/          the getting-started guide a kit carries, one folder per language
+├── kit/            the lock of a kit: activation Worker, installer, end-to-end test
+├── scripts/        spawn, skills, upstream, kit, check-library, check-drift, check-kit
 ├── examples/       two answers files: every kind, and ops alone
-└── docs/           questionnaire, workflow, decisions, upstream rule, adoption, board
+└── docs/           questionnaire, workflow, decisions, upstream rule, adoption, board, kit
 ```
 
 ## Spawning a project
@@ -68,6 +70,27 @@ workflow, and `docs/gcp-provisioning.md` arms "Create Firebase projects",
 which does `HANDOFF.md` F1 to F5 (projects, billing, budgets, APIs,
 Firestore, Auth, deploy account and key, web config) through Workload
 Identity Federation, with no key stored anywhere.
+
+## Handing a project over as a kit
+
+A workspace can leave as one zip for another person; `docs/kit.md` is the
+whole story. `"guide": "fr"` in the answers makes the generator write
+`DEMARRAGE.md` next to `HANDOFF.md`: the tutorial from the zip to a
+working setup (install, GitHub, the databases, Cloudflare), then the
+method with Claude Code, in French. `scripts/kit.py pack` makes the zip.
+
+```bash
+python3 scripts/kit.py pack <workspace> --no-lock            # anyone who holds the zip opens it
+python3 scripts/kit.py pack <workspace> --service <url>      # installs once, then asks for a code
+python3 scripts/kit.py code <kit id>                         # the founder issues one code
+```
+
+A zip cannot count its own uses, so the count lives in `kit/worker/`, a
+Cloudflare Worker with a D1 database. The founder deploys it once, on
+their own account; nothing here deploys it and no id of that account
+enters this repo. The lock stops a second installation from the zip. It
+leaves a copy of the installed folder open, and this repo is public:
+`docs/kit.md` states both limits.
 
 ## The product board
 
@@ -123,9 +146,10 @@ never older than the best project.
 ```bash
 bash scripts/check-library.sh          # catalog vs disk, placeholders vs spawn.py, json, shell, python
 bash scripts/spawn.sh examples/answers.example.json --out /tmp/x --force   # the whole thing, end to end
+bash scripts/check-kit.sh              # the guide for every stack shape, what a zip carries and refuses, the activation logic, the lock end to end
 ```
 
-CI runs both on every pull request. A skeleton change that does not spawn
+CI runs the three on every pull request. A skeleton change that does not spawn
 green does not merge.
 
 ## Conventions

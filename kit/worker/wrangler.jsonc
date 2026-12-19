@@ -1,0 +1,17 @@
+// The kit activation service: one Worker and one D1 database.
+// The founder deploys it by following docs/kit.md. Nothing in this
+// repository deploys it.
+{
+  "name": "kit-activation",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // The Worker's own two error lines reach Workers Logs. Invocation logs
+  // stay off: they would keep each caller's IP address for seven days.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "d1_databases": [
+    // No database_id: this repository is public and holds no account id.
+    // wrangler 4.45 and later create the database at the first deploy.
+    { "binding": "DB", "database_name": "kit-activation" }
+  ]
+}
