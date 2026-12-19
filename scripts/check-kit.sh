@@ -98,6 +98,8 @@ check_pack() {
   mkdir "$ops/.unlazy" && echo "a ledger with absolute paths" > "$ops/.unlazy/ledger"
   echo '{"permissions": {}}' > "$ops/.claude/settings.local.json"
   [ "$(git -C "$ops" check-ignore .unlazy/ledger .claude/settings.local.json | wc -l)" -eq 2 ] || fail "control: the ops repo does not ignore the planted files"
+  # A branch may carry the name of a key file: git wrote that ref and its reflog.
+  git -C "$ops" branch deploy.key
   if pack; then
     unzip -Z1 "$tmp/out$n"/*.zip > "$tmp/names"
     grep -q '\.unlazy\|settings\.local\.json' "$tmp/names" && fail "pack carried a file git ignores"
@@ -115,12 +117,37 @@ check_pack() {
   refused "a secret under a nested .git" 'docs/\.git/\.env'; rm -r "$ops/docs/.git"
   echo "example" > "$ops/.git/id_ed25519"
   refused "a key file dropped into .git" '\.git/id_ed25519'; rm "$ops/.git/id_ed25519"
+  echo "example" > "$ops/.git/refs/heads/id_rsa"
+  refused "a key file dropped among the refs" 'refs/heads/id_rsa'; rm "$ops/.git/refs/heads/id_rsa"
   ln -s /etc/hostname "$ops/outside"
   refused "a link that leaves the workspace" 'outside'; rm "$ops/outside"
   local planted="example-token"
   git -C "$ops" config remote.origin.pushurl "https://$planted@git.acme.example/acme-ops.git"
   refused "a credential in .git/config" '\.git/config'; git -C "$ops" config --unset remote.origin.pushurl
+  mkdir -p "$ops/.git/modules/lib"
+  printf '[remote "origin"]\n\turl = https://%s@git.acme.example/lib.git\n' "$planted" > "$ops/.git/modules/lib/config"
+  refused "a credential in a submodule's config" 'modules/lib/config'; rm -r "$ops/.git/modules"
   pack || fail "pack stopped once the workspace was clean again: $(tail -1 "$tmp/pack$n.log")"
+
+  # A reflog keeps the URL a pull named, its token included.
+  cp "$ops/.git/logs/HEAD" "$tmp/reflog"
+  printf '%s %s check <check@acme.example> 0 +0000\tpull https://%s@git.acme.example/acme-ops.git main: Fast-forward\n' \
+    "$(git -C "$ops" rev-parse HEAD)" "$(git -C "$ops" rev-parse HEAD)" "$planted" >> "$ops/.git/logs/HEAD"
+  refused "a token in a reflog" 'logs/HEAD'; cp "$tmp/reflog" "$ops/.git/logs/HEAD"
+  pack || fail "pack stopped once the reflog was clean again: $(tail -1 "$tmp/pack$n.log")"
+
+  # A secret committed and deleted since still travels in .git, and so does
+  # one that a merge alone added, on a branch nobody has checked out.
+  g() { git -C "$ops" -c user.name=check -c user.email=check@acme.example "$@"; }
+  echo "X=1" > "$ops/.env.local" && g add -f .env.local && g commit -q -m "a mistake"
+  g rm -q .env.local && g commit -q -m "the mistake undone"
+  refused "a secret only a commit still holds" 'env\.local (gone from the folder'
+  g checkout -q -b aside && g commit -q --allow-empty -m "one side"
+  g checkout -q -b other main && g commit -q --allow-empty -m "the other side"
+  g merge -q --no-ff --no-commit aside > /dev/null 2>&1
+  echo "example" > "$ops/deploy.pem" && g add -f deploy.pem && g commit -q -m "a merge that adds a file"
+  g checkout -q main
+  refused "a secret only a merge commit holds" 'deploy\.pem (gone from the folder'
   rm -rf "$tmp"
 }
 

@@ -108,6 +108,14 @@ NPM_TOKEN = re.compile(r"(?im)^[^#;\n]*_(authToken|auth|password)\s*=")
 # (url, pushurl, insteadOf, proxy), or the authorization header a CI
 # checkout leaves there.
 GIT_CREDENTIAL = re.compile(r'''(?im)https?://[^/\s"@]+@|^\s*extraheader\s*=''')
+# Git reads a config in each of these files, in a submodule and a worktree too.
+GIT_CONFIG_NAMES = {"config", "config.worktree"}
+# What git itself writes under refs/ and logs/: one object id, a symbolic
+# ref, or the lines of a reflog. A file there that reads otherwise was put
+# there by hand.
+GIT_REF_DIRS = ((".git", "refs"), (".git", "logs"))
+GIT_OID = r"(?:[0-9a-f]{64}|[0-9a-f]{40})"
+GIT_REF = re.compile(rf"{GIT_OID}\n?|ref: refs/\S+\n?|(?:{GIT_OID} {GIT_OID} [^\n]*\n)*")
 
 SQL_ADD_KIT = "INSERT INTO kits (id, key, label, created_at) VALUES (?1, ?2, ?3, CAST(?4 AS INTEGER))"
 # One guarded statement: it adds the row when the kit exists and no row
@@ -278,26 +286,44 @@ def skipped(rel: PurePosixPath) -> bool:
     )
 
 
+def git_repos(workspace: Path) -> list[Path]:
+    return [repo for repo in sorted(workspace.iterdir()) if (repo / ".git").is_dir()]
+
+
+def git_names(repo: Path, what: str, *listing: str) -> list[str]:
+    """The paths one git command lists for a repo, split on the NUL of -z."""
+    try:
+        done = subprocess.run(["git", "-C", str(repo), *listing, "-z"], capture_output=True)
+    except FileNotFoundError:
+        die("git is missing. pack asks it what each repo ignores and what its commits hold.")
+    if done.returncode != 0:
+        die(f"git could not list {what} in {repo.name}: {done.stderr.decode(errors='replace').strip()}")
+    return [name for name in done.stdout.decode("utf-8", "surrogateescape").split("\0") if name]
+
+
 def git_ignored(repo: Path) -> set[PurePosixPath]:
     """What git ignores in one repo, as paths from the workspace. An ignored directory comes as one path."""
-    listing = ["git", "-C", str(repo), "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"]
-    try:
-        done = subprocess.run(listing, capture_output=True)
-    except FileNotFoundError:
-        die("git is missing. pack asks it what each repo ignores.")
-    if done.returncode != 0:
-        die(f"git could not list what {repo.name} ignores: {done.stderr.decode(errors='replace').strip()}")
-    names = done.stdout.decode("utf-8", "surrogateescape").split("\0")
-    return {PurePosixPath(repo.name, name.rstrip("/")) for name in names if name}
+    names = git_names(repo, "what it ignores", "ls-files", "--others", "--ignored", "--exclude-standard", "--directory")
+    return {PurePosixPath(repo.name, name.rstrip("/")) for name in names}
+
+
+def git_committed(repo: Path) -> set[PurePosixPath]:
+    """Every path a commit of one repo touched, as paths from the workspace.
+
+    The commits a branch, a tag, the stash or a reflog still reaches all
+    travel in .git, so a file deleted since is still in the kit.
+    """
+    # -m: without it git lists nothing for a merge, and a merge can add a file.
+    names = git_names(repo, "what its commits hold", "log", "--all", "--reflog", "-m", "--name-only", "--pretty=format:")
+    return {PurePosixPath(repo.name, name) for name in names}
 
 
 def walk(workspace: Path) -> list[tuple[PurePosixPath, Path, os.stat_result]]:
     """Every directory, file and link the kit carries, sorted, parents first."""
     found: list[tuple[PurePosixPath, Path, os.stat_result]] = []
     ignored: set[PurePosixPath] = set()
-    for repo in sorted(workspace.iterdir()):
-        if (repo / ".git").is_dir():
-            ignored |= git_ignored(repo)
+    for repo in git_repos(workspace):
+        ignored |= git_ignored(repo)
 
     def visit(directory: Path, rel: PurePosixPath, in_git: bool) -> None:
         for name in sorted(os.listdir(directory)):
@@ -317,9 +343,12 @@ def walk(workspace: Path) -> list[tuple[PurePosixPath, Path, os.stat_result]]:
     return found
 
 
-def refuse_secrets(entries: list[tuple[PurePosixPath, Path, os.stat_result]]) -> None:
-    def holds(path: Path, pattern: re.Pattern) -> bool:
-        return bool(pattern.search(path.read_text(encoding="utf-8", errors="replace")))
+def refuse_secrets(workspace: Path, entries: list[tuple[PurePosixPath, Path, os.stat_result]]) -> None:
+    def text(path: Path) -> str:
+        return path.read_text(encoding="utf-8", errors="replace")
+
+    def secret_name(name: str) -> bool:
+        return any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_NAMES)
 
     hits = []
     for rel, path, info in entries:
@@ -331,15 +360,23 @@ def refuse_secrets(entries: list[tuple[PurePosixPath, Path, os.stat_result]]) ->
                 hits.append(f"{rel} (a link to {target}, outside the workspace)")
         elif not stat.S_ISREG(info.st_mode):
             continue
-        elif rel.parts[1:] == (".git", "config"):
-            if holds(path, GIT_CREDENTIAL):
+        elif ".git" in rel.parts[:-1] and rel.name in GIT_CONFIG_NAMES:
+            if GIT_CREDENTIAL.search(text(path)):
                 hits.append(f"{rel} (a URL or a header with a credential: git remote set-url, or git config --unset)")
-        elif rel.parts[1:3] == (".git", "refs") or rel.parts[1:3] == (".git", "logs"):
+        elif ".git" in rel.parts[:-1] and "logs" in rel.parts[:-1] and GIT_CREDENTIAL.search(text(path)):
+            # A reflog keeps the URL a pull named, its token included.
+            hits.append(f"{rel} (a URL with a credential in a reflog: git reflog expire --expire=now --all)")
+        elif rel.parts[1:3] in GIT_REF_DIRS and GIT_REF.fullmatch(text(path)):
             continue  # a branch may carry any name
-        elif any(fnmatch.fnmatch(rel.name, pattern) for pattern in SECRET_NAMES):
+        elif secret_name(rel.name):
             hits.append(str(rel))
-        elif rel.name == ".npmrc" and holds(path, NPM_TOKEN):
+        elif rel.name == ".npmrc" and NPM_TOKEN.search(text(path)):
             hits.append(f"{rel} (a registry token)")
+    carried = {rel for rel, _, _ in entries}
+    for repo in git_repos(workspace):
+        for rel in sorted(git_committed(repo) - carried):
+            if secret_name(rel.name):
+                hits.append(f"{rel} (gone from the folder, still in a commit of {repo.name}: pack a fresh spawn of the project)")
     if hits:
         die("these files cannot travel, since a kit goes to another person. Clear them, then pack again:\n  " + "\n  ".join(hits))
 
@@ -469,7 +506,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
         die(f"{dest} exists. Move it or pass another --out: each pack makes a new kit.")
 
     entries = walk(workspace)
-    refuse_secrets(entries)
+    refuse_secrets(workspace, entries)
     if not (workspace / "DEMARRAGE.md").is_file():
         print(f"note: {workspace.name}/DEMARRAGE.md is missing, and LISEZ-MOI.md sends the reader to it", file=sys.stderr)
 

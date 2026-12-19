@@ -51,11 +51,16 @@ local `.env.development`), so a kit holds what a clone would, and it
 keeps each repo's `.git`, so the first commit travels. It refuses a
 workspace where a secret would travel: a file named like one (`.env`,
 `*.key`, a service account key), an `.npmrc` with a token, a credential
-in a URL of `.git/config`, a link that points outside the workspace. It
-never replaces a zip that exists: each pack is a new kit.
+in a URL of a git config (a submodule's and a worktree's too) or of a
+reflog, a link that points outside the workspace. It reads the names
+every commit holds, merges, the stash and the reflog included, and
+refuses a file named like a secret that a commit still carries after its
+deletion. It never replaces a zip that exists: each pack is a new kit.
 
 Pack a workspace as the generator left it. `.git` travels whole, so a
-stash or a branch made since would travel too.
+stash or a branch made since would travel too, and `pack` judges a
+commit by the names of its files: a secret committed under a plain name
+passes.
 
 With `--no-lock` the zip holds the workspace in clear and a
 `LISEZ-MOI.md`. Anyone who has the zip can open it, as many times as they
