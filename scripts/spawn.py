@@ -19,6 +19,7 @@ import datetime as dt
 import json
 import os
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -73,12 +74,20 @@ NEED_PATHS = {"ops": {"design": ("design/", ".impeccable/")}}
 # answers name under `guide`, and the file it becomes in the workspace.
 GUIDE_FILE = {"fr": "DEMARRAGE.md"}
 
+# The licence a kit is handed over under (docs/kit.md): guide/<language>/
+# holds its text, and every repo and the workspace root get one copy. Its
+# id is the mark of one recipient: it also sits in each first commit.
+LICENCE_FILE = "LICENCE.md"
+LICENCE_KEYS = {"from", "to", "id"}
+LICENCE_ID = re.compile(r"K(-[0-9A-F]{4}){3}")
+
 # A guide part goes in whatever the stack, unless its number is listed
 # here: then the answers decide. A part names a HANDOFF step only where
 # write_handoff renders that step (G4 in 21, F4 in 32, F5 in 33 and 45,
 # F6 in 34). 35 is the app with no functions repo, whose HANDOFF.md still
 # carries F4. A language keeps the numbers and translates the rest.
 GUIDE_WHEN = {
+    "01": lambda a: bool(a["licence"]),
     "21": lambda a: len(a["repos"]) > 1,
     "30": lambda a: bool(FIREBASE & set(a["repos"])),
     "31": lambda a: not FIREBASE & set(a["repos"]),
@@ -150,7 +159,30 @@ def load_answers(path: Path) -> dict:
     # A kit goes to a person who cannot open the founder's Notion.
     if answers["guide"] and answers["board"]:
         raise SystemExit("guide and board together: a kit's reader builds their own board. Leave board out.")
+    answers.setdefault("licence", {})
+    if answers["licence"] != {}:
+        answers["licence"] = load_licence(answers["licence"], answers["guide"])
     return answers
+
+
+def load_licence(licence: object, guide: str) -> dict:
+    """The licence of a kit: who grants it, who receives it, and the id that marks this recipient."""
+    if not guide:
+        raise SystemExit("licence needs guide: the licence is written in the guide's language.")
+    if not isinstance(licence, dict) or set(licence) - LICENCE_KEYS:
+        raise SystemExit(f"licence takes these keys and no other: {', '.join(sorted(LICENCE_KEYS))}")
+    source = GUIDE / guide / LICENCE_FILE
+    if not source.is_file():
+        raise SystemExit(f"no licence text in the guide's language yet: {source.relative_to(ROOT)} is missing")
+    for key in ("from", "to"):
+        value = licence.get(key)
+        # One printable line, and no placeholder: the name is rendered into the licence.
+        if not isinstance(value, str) or not value.strip() or not value.isprintable() or "{{" in value:
+            raise SystemExit(f"licence.{key} must be a name on one line: who grants the licence (from), who receives the kit (to)")
+    licence_id = licence["id"] if "id" in licence else "K-" + "-".join(secrets.token_hex(2).upper() for _ in range(3))
+    if not isinstance(licence_id, str) or not LICENCE_ID.fullmatch(licence_id):
+        raise SystemExit("licence.id must read K-XXXX-XXXX-XXXX, in hex capitals. Leave it out and the generator draws one.")
+    return {"from": licence["from"].strip(), "to": licence["to"].strip(), "id": licence_id}
 
 
 # ------------------------------------------------------------------ values
@@ -223,6 +255,9 @@ def build_values(a: dict, entries: list[dict], today: str) -> dict[str, str]:
         "BOARD_SPECS": a["board"].get("specs") or NOT_ON_BOARD,
         "DESIGN_SECTION": design_section(a),
         "GUIDE_NOTE": guide_note(a),
+        "LICENCE_FROM": a["licence"].get("from", ""),
+        "LICENCE_TO": a["licence"].get("to", ""),
+        "LICENCE_ID": a["licence"].get("id", ""),
         "STATIC_UI_RULE": static_ui_rule(a),
         "SCHEMA_JOB": "",  # per repo, set in render_repo
         "REPO_NAME": "",
@@ -614,8 +649,9 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
 # ------------------------------------------------------------------- guide
 def write_guide(ws: Path, a: dict, values: dict[str, str]) -> str:
     """Assemble guide/<language>/ into the file a kit's reader opens first."""
+    # A part is NN-<name>.md. The licence text sits in the same folder.
     parts = [
-        path for path in sorted((GUIDE / a["guide"]).glob("*.md"))
+        path for path in sorted((GUIDE / a["guide"]).glob("[0-9][0-9]-*.md"))
         if GUIDE_WHEN.get(path.name[:2], lambda _: True)(a)
     ]
     name = GUIDE_FILE[a["guide"]]
@@ -631,6 +667,17 @@ def write_guide(ws: Path, a: dict, values: dict[str, str]) -> str:
     recipe = (ROOT / "docs/board.md").read_text(encoding="utf-8")
     (ops / "docs/board.md").write_text(BOARD_COPY_NOTE + recipe, encoding="utf-8")
     return name
+
+
+def write_licence(ws: Path, a: dict, values: dict[str, str]) -> None:
+    """One copy at the workspace root and one in every repo, so each repo carries it once pushed."""
+    source = GUIDE / a["guide"] / LICENCE_FILE
+    text = render(source.read_text(encoding="utf-8"), values, LICENCE_FILE)
+    left = leftovers(text)
+    if left:
+        raise SystemExit(f"{LICENCE_FILE}: unresolved placeholder(s) {', '.join(left)}")
+    for folder in (ws, *(ws / repo_name(a["project"], kind) for kind in a["repos"])):
+        (folder / LICENCE_FILE).write_text(text, encoding="utf-8")
 
 
 def write_push_script(ws: Path, a: dict) -> None:
@@ -709,13 +756,15 @@ def git_init(ws: Path, a: dict, log: Path) -> None:
     p = a["project"]
     env = dict(os.environ, GIT_AUTHOR_NAME="mainBrain", GIT_AUTHOR_EMAIL="mainbrain@localhost",
                GIT_COMMITTER_NAME="mainBrain", GIT_COMMITTER_EMAIL="mainbrain@localhost")
+    # A copy of a repo keeps its history: the licence id travels there too.
+    mark = f"\n\nKit-Licence: {a['licence']['id']}" if a["licence"] else ""
     for kind in a["repos"]:
         repo = ws / repo_name(p, kind)
         for cmd in (
             ["git", "init", "--quiet", "-b", "main"],
             ["git", "remote", "add", "origin", f"https://github.com/{a['owner']}/{repo.name}.git"],
             ["git", "add", "-A"],
-            ["git", "commit", "--quiet", "-m", f"chore: scaffold {repo.name} from mainBrain\n\nGenerated by mainBrain spawn on {dt.date.today().isoformat()}. HANDOFF.md in {repo_name(p, 'ops')} lists what a human still has to do."],
+            ["git", "commit", "--quiet", "-m", f"chore: scaffold {repo.name} from mainBrain\n\nGenerated by mainBrain spawn on {dt.date.today().isoformat()}. HANDOFF.md in {repo_name(p, 'ops')} lists what a human still has to do.{mark}"],
         ):
             run(cmd, repo, log, env=env, check=True)
 
@@ -791,7 +840,13 @@ def main(argv: list[str]) -> int:
     written = ["HANDOFF.md", "push-all.sh"]
     if a["guide"]:
         written.append(write_guide(ws, a, values))
+    if a["licence"]:
+        write_licence(ws, a, values)
+        written.append(LICENCE_FILE)
     print(f"written   {', '.join(written)}")
+    if a["licence"]:
+        # The founder keeps this line: it tells which recipient a copy came from.
+        print(f"licence   {a['licence']['id']}  granted by {a['licence']['from']} to {a['licence']['to']}")
 
     failed = 0
     if not args.no_install:

@@ -140,3 +140,11 @@ which language do they read?" The generator then writes the guide next to
 for `fr`), with the chapters that stack needs and no other, and the ops
 `CLAUDE.md` tells a session to walk the reader through it. Left out, no
 guide is written.
+
+`licence`: `{"from": "...", "to": "..."}`, for a kit only. Ask two names:
+"Who grants the licence, you or your company?" and "Who receives the
+kit?" The generator then writes `LICENCE.md` in every repo, with terms
+that forbid handing the kit on and an id that marks this recipient
+(`docs/kit.md`, "The licence and the mark"). Both names go into the
+answers file and the workspace, never into this repo. Left out, no
+licence is written.

@@ -77,7 +77,9 @@ A workspace can leave as one zip for another person; `docs/kit.md` is the
 whole story. `"guide": "fr"` in the answers makes the generator write
 `DEMARRAGE.md` next to `HANDOFF.md`: the tutorial from the zip to a
 working setup (install, GitHub, the databases, Cloudflare), then the
-method with Claude Code, in French. `scripts/kit.py pack` makes the zip.
+method with Claude Code, in French. `"licence": {"from", "to"}` adds
+`LICENCE.md` to every repo, with terms that forbid handing the kit on
+and an id that marks the recipient. `scripts/kit.py pack` makes the zip.
 
 ```bash
 python3 scripts/kit.py pack <workspace> --no-lock            # anyone who holds the zip opens it

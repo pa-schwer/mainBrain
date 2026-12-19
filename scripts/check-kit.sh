@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# The kit holds together: the guide for every shape of stack, what pack
-# carries and refuses, the activation logic, and the lock end to end
-# against the local Worker.
+# The kit holds together: the guide for every shape of stack, the licence
+# and its mark, what pack carries and refuses, the activation logic, and
+# the lock end to end against the local Worker.
 #
-#   bash scripts/check-kit.sh            all four
+#   bash scripts/check-kit.sh            all five
 #   bash scripts/check-kit.sh --guide    the guide alone (no node, no network)
+#   bash scripts/check-kit.sh --licence  the licence in every repo and its id in every first commit
 #   bash scripts/check-kit.sh --pack     what a zip carries and what pack refuses
 #   bash scripts/check-kit.sh --worker   the activation logic (node 22.13 or later)
 #   bash scripts/check-kit.sh --e2e      pack, install, lock, code (fetches wrangler through npx)
@@ -75,6 +76,74 @@ check_guide() {
   jq '.board = {project: "https://www.notion.so/acme-0", specs: "collection://0"}' "$tmp/full.json" > "$tmp/board.json"
   python3 scripts/spawn.py "$tmp/board.json" --out "$tmp/board" --no-install --no-git > /dev/null 2>&1 && fail "a guide with board links was accepted"
   [ -e "$tmp/board/acme" ] && fail "a guide with board links left a workspace"
+  rm -rf "$tmp"
+}
+
+# A licence in the answers reaches every repo inside its first commit,
+# with one id that marks the recipient. Without the answer, nothing.
+check_licence() {
+  echo "== licence =="
+  local tmp ws repo name id msg before="$fails"
+  tmp="$(mktemp -d)"
+  jq -n '{project: "acme", title: "Acme", description: "An example.", owner: "example-owner", repos: ["site", "lib"],
+    guide: "fr", licence: {from: "Example Studio", to: "Example Reader"}}' > "$tmp/with.json"
+  spawned() { python3 scripts/spawn.py "$tmp/$1.json" --out "$tmp/$1" --no-install > "$tmp/$1.log" 2>&1; }
+  refused() {  # refused <answers name> <jq filter that spoils the answers> <what it is>
+    jq "$2" "$tmp/with.json" > "$tmp/$1.json"
+    spawned "$1" && fail "$3 was accepted"
+    [ -e "$tmp/$1/acme" ] && fail "$3 left a workspace"
+  }
+  if spawned with; then
+    ws="$tmp/with/acme"
+    id="$(jq -r '.answers.licence.id' "$ws/acme-ops/.mainbrain/manifest.json")"
+    [[ "$id" =~ ^K(-[0-9A-F]{4}){3}$ ]] || fail "the manifest holds no licence id: $id"
+    grep -q "^licence   $id  granted by Example Studio to Example Reader$" "$tmp/with.log" || fail "the spawn does not print the line the founder keeps"
+    [ -s "$ws/LICENCE.md" ] || fail "no LICENCE.md at the workspace root"
+    if grep -nE '\{\{[A-Z0-9_]+\}\}' "$ws/LICENCE.md"; then fail "a placeholder is left in the licence"; fi
+    for name in "$id" "Example Studio" "Example Reader"; do
+      grep -q -- "$name" "$ws/LICENCE.md" || fail "the licence does not name $name"
+    done
+    grep -q -- "$id" "$ws/DEMARRAGE.md" && grep -q 'LICENCE.md' "$ws/DEMARRAGE.md" || fail "the guide does not name the licence and its id"
+    for repo in acme-ops acme-site acme-lib; do
+      cmp -s "$ws/LICENCE.md" "$ws/$repo/LICENCE.md" || fail "$repo holds another LICENCE.md, or none"
+      git -C "$ws/$repo" ls-files --error-unmatch LICENCE.md > /dev/null 2>&1 || fail "$repo: the first commit does not carry LICENCE.md"
+      [ -z "$(git -C "$ws/$repo" status --porcelain)" ] || fail "$repo: the working tree differs from the first commit"
+      msg="$(git -C "$ws/$repo" log -1 --format=%B)"
+      grep -q "^Kit-Licence: $id$" <<< "$msg" || fail "$repo: the first commit's message does not carry the id"
+    done
+    [ "$fails" -eq "$before" ] && echo "  ok  one licence, one id, in the root, 3 repos and 3 first commits"
+  else
+    fail "the spawn with a licence stopped: $(tail -1 "$tmp/with.log")"
+  fi
+
+  # An id the answers give is the id the workspace carries.
+  jq '.licence.id = "K-0000-AAAA-0001"' "$tmp/with.json" > "$tmp/given.json"
+  if spawned given; then
+    grep -q 'K-0000-AAAA-0001' "$tmp/given/acme/acme-lib/LICENCE.md" || fail "an id given in the answers was not kept"
+  else
+    fail "the spawn with a given licence id stopped"
+  fi
+
+  # Without the answer, nothing of the licence reaches the workspace.
+  jq 'del(.licence)' "$tmp/with.json" > "$tmp/none.json"
+  if spawned none; then
+    find "$tmp/none" -name 'LICENCE.md' | grep -q . && fail "a workspace with no licence answer holds a LICENCE.md"
+    grep -q 'LICENCE' "$tmp/none/acme/DEMARRAGE.md" && fail "the guide names a licence with no licence answer"
+    git -C "$tmp/none/acme/acme-ops" log -1 --format=%B | grep -q 'Kit-Licence' && fail "a first commit carries a licence id with no licence answer"
+  else
+    fail "the spawn without a licence stopped"
+  fi
+
+  refused noguide 'del(.guide)' "a licence with no guide"
+  refused noto 'del(.licence.to)' "a licence with no recipient"
+  refused nofrom '.licence.from = "  "' "a licence granted by nobody"
+  refused stray '.licence.note = "x"' "a licence with a stray key"
+  refused badid '.licence.id = "42"' "a licence id in another shape"
+  refused emptyid '.licence.id = ""' "an empty licence id"
+  refused null '.licence = null' "a licence that is no object"
+  refused list '.licence = []' "a licence that is a list"
+  refused twolines '.licence.to = "Example\rReader"' "a name on two lines"
+  refused placeholder '.licence.to = "{{TITLE}}"' "a name that holds a placeholder"
   rm -rf "$tmp"
 }
 
@@ -163,11 +232,12 @@ check_e2e() {
 
 case "$want" in
   --guide) check_guide; verified="guide verified" ;;
+  --licence) check_licence; verified="licence verified" ;;
   --pack) check_pack; verified="pack verified" ;;
   --worker) check_worker; verified="activation logic verified" ;;
   --e2e) check_e2e; verified="lock verified end to end" ;;
-  --all) check_guide; check_pack; check_worker; check_e2e; verified="kit verified" ;;
-  *) echo "usage: check-kit.sh [--guide | --pack | --worker | --e2e]"; exit 2 ;;
+  --all) check_guide; check_licence; check_pack; check_worker; check_e2e; verified="kit verified" ;;
+  *) echo "usage: check-kit.sh [--guide | --licence | --pack | --worker | --e2e]"; exit 2 ;;
 esac
 
 echo
