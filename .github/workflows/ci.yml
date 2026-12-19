@@ -13,6 +13,20 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash scripts/check-library.sh
 
+  kit:
+    name: the kit holds together
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # The guide for every shape of stack, what a zip carries and refuses,
+      # the activation logic, then the lock end to end against the Worker
+      # under wrangler dev with its local D1: no account, no credential,
+      # nothing deployed.
+      - run: bash scripts/check-kit.sh
+
   spawn:
     name: example spawn is green end to end
     runs-on: ubuntu-latest

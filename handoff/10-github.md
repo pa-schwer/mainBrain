@@ -46,8 +46,8 @@ fall back to path B, or arm it (ten minutes, once).
 `{{OWNER}}`. One repo at a time, from the list above, empty, private.
 Default branch name does not matter; the push sets `main`.
 
-Proof, either path: the URLs above open and each shows "This repository
-is empty" until G3.
+Proof, either path: the URLs above open and each shows no file until G3
+(GitHub shows its owner the "Quick setup" page).
 
 ### G2 — Let Claude reach them
 
@@ -73,7 +73,11 @@ bash push-all.sh
 ```
 
 The script pushes `main` of every repo to its `origin`. It is safe to
-re-run. If it refuses because a remote is not empty, G1 was done with a
-README; delete the remote's initial commit or recreate the repo empty.
+re-run. On your own machine, Git has to be signed in as `{{OWNER}}`:
+`gh auth login` does it through the browser; a personal access token
+needs the `repo` and `workflow` scopes, since the product repos carry
+workflow files. If the script refuses because a remote is not empty, G1
+was done with a README; delete the remote's initial commit or recreate
+the repo empty.
 
 Proof: every repo shows the scaffold commit on `main` and its CI runs.

@@ -129,3 +129,14 @@ is not linked yet.
 ```json
 { "project": "https://www.notion.so/<project page>", "specs": "collection://<specs data source id>" }
 ```
+
+## 7. A workspace that leaves as a kit
+
+`guide`: the language of the getting-started guide; `"fr"` is the one
+written so far. Ask it only when the workspace goes to another person as
+a zip (`docs/kit.md`): "Does this workspace go to someone else, and in
+which language do they read?" The generator then writes the guide next to
+`HANDOFF.md`, at the workspace root and in the ops repo (`DEMARRAGE.md`
+for `fr`), with the chapters that stack needs and no other, and the ops
+`CLAUDE.md` tells a session to walk the reader through it. Left out, no
+guide is written.

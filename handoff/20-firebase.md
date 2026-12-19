@@ -46,20 +46,34 @@ Then in each project: Build → Firestore Database → Create database →
 **Native mode**, location `{{REGION}}`, start in **production mode** (the
 repo's rules replace the defaults on first deploy).
 
-Then Build → Storage → Get started, location `{{REGION}}`, production
-mode. The deploy stops on Storage until the bucket exists.
+In a Google Cloud organization created on or after 3 May 2024, three
+default policies break this stack. Override them on each of the three
+projects now, before the next step (IAM & Admin → Organization Policies,
+as an Organization Policy Administrator). An account outside an
+organization, or an older organization, enforces none of them.
+
+| Constraint | What it breaks | Setting |
+|---|---|---|
+| `iam.allowedPolicyMemberDomains` | the `allUsers` grant a public HTTPS function or a webhook needs | allow all |
+| `iam.automaticIamGrantsForDefaultServiceAccounts` | Editor on the default compute account, which Cloud Functions v2 builds and runs as | not enforced |
+| `storage.uniformBucketLevelAccess` | Firebase's default Storage bucket | not enforced |
 
 Proof: the three projects open at
 https://console.firebase.google.com/project/{{FIREBASE_STAGING}},
 https://console.firebase.google.com/project/{{FIREBASE_PREPROD}} and
 https://console.firebase.google.com/project/{{FIREBASE_PROD}}, and each
-shows a bucket under Storage.
+shows its database under Firestore Database.
 
-### F2 — Billing and the budget alert
+### F2 — Billing, the bucket and the budget alert
 
 Where: each project → Settings (gear) → Usage and billing → Modify plan →
 **Blaze**. Cloud Functions v2 does not deploy on Spark. Blaze is per
 project; a card on the account is not enough.
+
+Then, in each project: Build → Storage → Get started, location
+`{{REGION}}`, production mode. Firebase creates the default bucket on
+Blaze only, which is why it comes after the plan. The deploy stops on
+Storage until the bucket exists.
 
 Then, once per project, the last safety net against a runaway loop:
 https://console.cloud.google.com/billing → Budgets & alerts → Create
@@ -67,8 +81,8 @@ budget. Scope: the project. Amount: what you would notice, $10 for
 staging, $10 for preprod, $50 for prod at the start. Thresholds 50%, 90%,
 100%, email to you.
 
-Proof: "Plan: Blaze" on each usage page, and one budget listed per
-project.
+Proof: "Plan: Blaze" on each usage page, a bucket under Storage in each
+project, and one budget listed per project.
 
 ### F3 — Enable two APIs
 
@@ -132,8 +146,7 @@ project.
    the one for prod.
 
 In an organization created since May 2024, a public HTTPS function also
-needs the folder exceptions in `mainBrain/docs/gcp-provisioning.md`,
-step 2.
+needs the three policy overrides at the end of F1.
 
 Proof: the `Deploy` workflow in `{{PROJECT}}-functions` is green on `main`,
 ending with "all exported functions are deployed on staging". A first
