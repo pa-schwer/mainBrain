@@ -138,11 +138,16 @@ git restore wrangler.jsonc
 
 Run the three in this order. The first deploy creates the D1 database
 `kit-activation` and prints the Worker's URL: that URL is the `--service`
-of every locked kit. Wrangler writes the new database id into
-`wrangler.jsonc`, and the second command reads it there to create the
-tables. `git restore` then takes the id out again, because this repo is
-public and holds no account's ids; the database stays linked to the
-Worker across later deploys without it.
+of every locked kit. The second command finds the database by its name
+and creates the tables. Wrangler may write the new database id into
+`wrangler.jsonc`: `git restore` takes it out again, because this repo is
+public and holds no account's ids. Wrangler 4.176, run without a
+terminal, left the file as it was. The database stays linked to the
+Worker across later deploys either way.
+
+The token that deploys needs Account → D1 → Edit next to the Workers
+permissions. Without it the deploy stops at the database with an
+authentication error and creates nothing.
 
 Check: `curl -s -X POST <url>/activate -d '{"kit":"0"}'` answers
 `{"ok":false,"error":"unknown_kit"}`.
@@ -169,5 +174,16 @@ runs it on every pull request.
 
 The activation logic runs under `node --test` against SQLite. The whole
 path runs against the real Worker code under `wrangler dev` with its
-local D1. No run against a deployed Worker exists yet: the first deploy
-is the founder's, and the check above is its proof.
+local D1, in CI, on every pull request.
+
+One run went against a deployed Worker and its remote D1, on the day of
+the first deploy (2026-12-19, wrangler 4.176): `pack --service` stored
+the key through the Cloudflare API, the first installation needed no
+code, the second was refused, a code from `kit.py code` installed once
+and was refused the second time, and `status` showed the kit with its
+two installations. The rows of that test kit were deleted afterwards.
+No check repeats that run: a change to the Worker is proven locally, and
+a deploy of it is followed by the check above.
+
+Not proven: `installer.sh` on a real macOS and under Git Bash (the
+script was run under bash 3.2 with bsdtar on Linux).
