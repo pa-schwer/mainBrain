@@ -47,8 +47,8 @@ python3 scripts/kit.py pack <parent dir>/<project> --no-lock
 
 `pack` writes `<project>-kit.zip` next to the workspace. It leaves out
 everything each repo's git ignores (`node_modules`, build output, logs, a
-local `.env.development`), so a kit holds what a clone would, and it
-keeps each repo's `.git`, so the first commit travels. It refuses a
+local `.env.development`), so the files of a kit are those of a clone,
+and it keeps each repo's `.git`, so the first commit travels. It refuses a
 workspace where a secret would travel: a file named like one (`.env`,
 `*.key`, a service account key), an `.npmrc` with a token, a credential
 in a URL of a git config (a submodule's and a worktree's too) or of a
@@ -57,10 +57,14 @@ every commit holds, merges, the stash and the reflog included, and
 refuses a file named like a secret that a commit still carries after its
 deletion. It never replaces a zip that exists: each pack is a new kit.
 
-Pack a workspace as the generator left it. `.git` travels whole, so a
-stash or a branch made since would travel too, and `pack` judges a
-commit by the names of its files: a secret committed under a plain name
-passes.
+Pack a workspace as the generator left it. `.git` travels whole, and it
+holds more than a clone would: a stash, a branch made since, the objects
+no commit reaches any more, a submodule's own history. In there `pack`
+reads the names of the files in each repo's commits and nothing else. A
+secret committed under a plain name passes. So does an old version of a
+file whose present content is clean, an object left by a `git add` that
+no commit kept, and every commit of a submodule. A workspace that was
+worked in goes through a fresh spawn before it leaves.
 
 With `--no-lock` the zip holds the workspace in clear and a
 `LISEZ-MOI.md`. Anyone who has the zip can open it, as many times as they
