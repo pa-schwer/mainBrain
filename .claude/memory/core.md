@@ -40,6 +40,9 @@ spec, the mockup and the UI merge; impeccable styles what stays. unlazy is
 standing; parallel subagents are a convention, since the Agent tool
 needs no permission. LinkedIn splits in two: `linkedin-profile-optimizer`
 reworks a profile from pasted text, `social` writes the posts.
+The `outbound` need holds three advisors and no engine. Sellbird (AGPL,
+runs on the founder's machine on a Claude plan) is the engine weighed for
+it: installed beside a project, never vendored. [2026-12-31]
 → topics/library.md
 
 ## Environments
