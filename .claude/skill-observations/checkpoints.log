@@ -12,3 +12,4 @@
 2026-12-18 session-start scan: files=6 parsed=6
 2026-12-31 session-start scan: files=7 parsed=7
 2026-12-31 checkpoint: no observations (an external outbound engine weighed against the outbound need; verdict in memory topics/library.md)
+2026-12-31 flush at pull request open: 1 observation written (0013, a handoff step that installs code from the network names no version)
