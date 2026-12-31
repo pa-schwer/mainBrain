@@ -55,8 +55,8 @@ O6 reads DKIM.
 ### O2 — Install the engine
 
 Where: the computer that stays on, in a folder outside this workspace.
-It needs Python 3.11 or later and Claude Code's `claude` CLI, on a Claude
-Pro or Max plan.
+It needs Python 3.11 or later and Claude Code's `claude` CLI
+(https://code.claude.com/docs/en/setup), on a Claude Pro or Max plan.
 
 On macOS `python3` is 3.9, too old: run `brew install python@3.13` first
 and write `python3.13` in place of `python3` below. A `.venv` built with
@@ -78,8 +78,8 @@ The `git checkout` line pins the version these steps describe: 0.5.0,
 the commit of 2026-12-11. Sellbird gets a mailbox and a list of people,
 so a newer version is a choice you make after you read its
 `CHANGELOG.md`: `git checkout main && git pull`, then `pip install -e .`
-again. In a new terminal, `source ~/sellbird/.venv/bin/activate` brings
-the `sellbird` command back.
+again. In a new terminal, `cd ~/sellbird && source .venv/bin/activate`
+brings the `sellbird` command back. Run each command from that folder.
 
 Sellbird thinks through that `claude` CLI, on the plan's quota, with no
 API key. It draws on the same quota as your own sessions, and O4 sets
@@ -110,7 +110,8 @@ in a repo.
    stays a guess, and Sellbird never sends to a guess.
 
 Proof: `sellbird gmail test` prints `✓ Connected as` and the mailbox of
-O1 (`sellbird microsoft test` for Microsoft 365).
+O1 (`sellbird microsoft test` for Microsoft 365). SMTP has no test
+command: the first email of O6 proves it.
 
 ### O4 — The product, the offer and the rules
 

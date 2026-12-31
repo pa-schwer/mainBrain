@@ -279,6 +279,25 @@ and tests, and no key.
 - `sellbird.local.yaml` replaces `sellbird.yaml` whole once it exists
   (`sellbird train` writes it). So the handoff says "set these keys in
   that file" and never gives a partial file to paste.
+- What a first draft of the steps got wrong, each read in the source at
+  that commit: the `warmup` report fails a sending domain younger than 30
+  days, so day 14 is too early; with sending paused the drafts stay draft
+  campaigns and reach the Outbox only after `sending resume` and one more
+  cycle; `train` never picks the offer, signs as a placeholder on the
+  product's domain and leaves no `writer:` block; a key at the wrong YAML
+  level is ignored in silence, so the O4 proof runs Sellbird's own loader;
+  `usage.max_daily_claude_percent` is a ceiling on the plan's gauge, the
+  founder's sessions included; the OpenStreetMap source knows about
+  thirty trades; the loop also searches the web for companies, with no
+  setting to turn that off.
+- With a rules file set, Sellbird adds no sign-off and drops its word
+  caps, and it writes the follow-ups as one template for a batch. The
+  rules file carries the length and the sender's name for that reason.
+- A script proved that each command, key and printed line the steps name
+  exists in the source, and it passed on a text with 22 defects. Two cold
+  readers found them: one walked the steps in order against the source,
+  one read the rules against the skill. An existence check does not
+  replace a walk-through.
 - The rules file names the version of `cold-email` it was distilled from,
   and `check-library.sh` fails when the library holds another. An update
   of `cold-email` ends with a read of the rules against the new text.
