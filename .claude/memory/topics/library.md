@@ -214,3 +214,43 @@ and tests, and no key.
   standing in the catalog from the start with no section, so no ops repo
   ever loaded a directive for it. `check-library.sh` now fails on a
   standing entry with no section, and on a section the catalog lacks.
+
+## Outbound engine: Sellbird weighed, not vendored [2026-12-31]
+
+- `ethanplusai/sellbird` (AGPL-3.0-only since 0.4.0, MIT before that as
+  Harvey; 0.5.0 at `b9787e4`, 13.3K stars) is a Python app that runs on
+  the founder's machine. A heartbeat every 15 minutes finds businesses
+  (OpenStreetMap by default), reads each company's own site for buying
+  signals, finds the owner, verifies one address, drafts a sequence, sends
+  from a Gmail, Microsoft 365 or SMTP mailbox and drafts an answer to each
+  reply. It thinks through the Claude Code CLI on a Pro or Max plan, with
+  no API key, and holds each email in an Outbox until a human approves it.
+- It is the engine the `outbound` need lacks: `prospecting`, `cold-email`
+  and `revops` advise, and nothing in the library sends.
+- Not vendored. A kit's `LICENCE.md` forbids handing the kit on, and AGPL
+  gives each recipient the right to pass the code on: the two cannot sit
+  in one zip. It is also an app with a database, a dashboard and a
+  mailbox, so it installs beside a project and stays out of `library/`.
+- One advisor holds: `writer.email_rules` in `sellbird.yaml` names a
+  Markdown file that replaces Sellbird's built-in email shape, so
+  `cold-email` stays the source and Sellbird's `skills/email_frameworks.md`
+  yields. Its send gate keeps 220 words and one link whatever that file
+  says.
+- Against the compliance line of `prospecting`: OpenStreetMap and a
+  company's own pages pass. The paid Google Maps sources (DataForSEO,
+  Scavio) are bulk Maps extraction through a vendor and stay off.
+  `channels.linkedin` automates the account, the risk `cold-email` warns
+  about, and stays off.
+- Fit: a product sold to small businesses that publish a site and name
+  their owner, in a country where B2B cold email runs on opt-out (the US).
+  A B2C product, or one whose users are minors, gets nothing from it. A
+  sale to a few large accounts gets research and drafts at low volume.
+  For the EU, its optional Precleared check knows fourteen countries;
+  Portugal is not one of them.
+- It needs what a cloud session lacks: a machine that stays on, a
+  signed-in `claude` CLI whose plan quota it shares with the founder's own
+  sessions (`max_daily_claude_percent`), a sending domain with its
+  mailbox, 14 days of warmup and an address verifier. Its own doc tells
+  the user to check the provider's terms for that use of a subscription.
+- `sellbird export` stops after verification and writes a CSV: the list
+  with no sending, the first test that costs nothing.
