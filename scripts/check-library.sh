@@ -4,9 +4,10 @@
 #
 # Exit 1 on: a catalog entry whose path is missing, a bundle with no
 # LICENSE, a bundle on disk that the catalog does not list, a standing
-# entry with no directive in the harness session context, a placeholder
-# in a template that spawn.py does not know, a JSON file that does not
-# parse, or a shell script with a syntax error.
+# entry with no directive in the harness session context, email rules
+# distilled from another version of cold-email than the library holds, a
+# placeholder in a template that spawn.py does not know, a JSON file that
+# does not parse, or a shell script with a syntax error.
 
 set -uo pipefail
 
@@ -67,6 +68,18 @@ while IFS= read -r name; do
   jq -e --arg n "$name" '.entries[] | select(.name == $n)' "$ROOT/library/catalog.json" > /dev/null \
     || fail "$context has a '## $name' section, which the catalog does not list"
 done <<< "$sections"
+
+# The email rules an outbound project hands its engine are the cold-email
+# skill, distilled, and they name the version they were read from. An
+# update of the skill fails here until the rules are read against it.
+rules="skeleton/ops/outbound/email-rules.md"
+skill_version="$(sed -n 's/^  version: //p' "$ROOT/library/skills/cold-email/SKILL.md" | head -1)"
+if [ -z "$skill_version" ]; then
+  fail "cold-email: no version in the SKILL.md frontmatter"
+# The space after the version keeps 2.2.0 from matching 2.2.01.
+elif ! grep -qF "the cold-email skill, version $skill_version " "$ROOT/$rules"; then
+  fail "$rules names another version of cold-email than the library holds ($skill_version): read the rules against the skill, then name that version"
+fi
 
 echo
 echo "== templates =="

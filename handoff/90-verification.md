@@ -1,7 +1,6 @@
 ## Proofs, in one table
 
-The machine side of every step above. When the whole column is green,
-this file is done and the first feature cycle can start.
+The machine side of every step above. {{PROOFS_DONE}}
 
 | Step | Proof | Where to look |
 |---|---|---|

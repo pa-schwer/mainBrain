@@ -14,7 +14,7 @@
   "firebase_preprod": "acme-preprod",
   "firebase_prod": "acme-prod",
   "repos": ["site", "functions", "app", "lib"],
-  "needs": ["motion", "design", "logo", "marketing-copy", "conversion", "experiments"],
+  "needs": ["motion", "design", "logo", "marketing-copy", "conversion", "experiments", "outbound"],
   "skills_exclude": [],
   "secrets": [
     { "name": "STRIPE_SECRET", "service": "Stripe", "used_by": "functions", "needed_from": "the billing cycle" },

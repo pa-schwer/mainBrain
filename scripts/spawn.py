@@ -68,7 +68,7 @@ FRONTEND = {"site", "app"}
 FIREBASE = {"functions", "app"}
 
 # Skeleton paths a kind carries only when the project answered the need.
-NEED_PATHS = {"ops": {"design": ("design/", ".impeccable/")}}
+NEED_PATHS = {"ops": {"design": ("design/", ".impeccable/"), "outbound": ("outbound/",)}}
 
 # The getting-started guide a kit carries (docs/kit.md): the language the
 # answers name under `guide`, and the file it becomes in the workspace.
@@ -543,6 +543,7 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
     product = [k for k in repos if k != "ops"]
     fronts = [k for k in repos if k in FRONTEND]
     firebase = bool(FIREBASE & set(repos))
+    outbound = "outbound" in a["needs"]
 
     groups = [("G", "GitHub (G1 automatic when mainBrain's workflow is armed)", "every repo"), ("E", "Claude Code environment", "every session")]
     if firebase:
@@ -551,6 +552,8 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
         groups.insert(-1, ("C", "Cloudflare Workers", ", ".join(fronts)))
     if a["services"]:
         groups.insert(-1, ("S", "Third-party services", ", ".join(s["name"] for s in a["services"])))
+    if outbound:
+        groups.append(("O", "Outbound engine (Sellbird), on a computer of yours", "cold email"))
 
     proofs = [
         ("G1", "the repo URLs open", "github.com"),
@@ -583,6 +586,17 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
         ("E3", "`claude plugin list` shows every plugin enabled", "a Claude Code session"),
         ("E4", "the project's board lists its cards from the `CLAUDE.md` link", "a Claude Code session"),
     ]
+    if outbound:
+        # The engine runs where no session does: each proof is a command
+        # the founder runs on the computer that holds it.
+        proofs += [
+            ("O1", "the sending domain answers with a `v=spf1` and a `v=DMARC1` record", "`dig`"),
+            ("O2", "the `Brain:` line says `CLI isolation flags present`", "`sellbird status --check`"),
+            ("O3", "`✓ Connected as` and the mailbox of O1", "`sellbird gmail test`"),
+            ("O4", "the loader prints a size above 0 and under 20000, and no `Postal address:` line says `MISSING`", "the `python -c` line of O4; `sellbird status`"),
+            ("O5", "the export holds rows, sending says `PAUSED`, `Draft campaigns:` is 1 or more, no `Writing:` line says `STOPPED`", "`wc -l`; `sellbird sending status`; `sellbird status`"),
+            ("O6", "the verdict line starts with `READY`, `DKIM` and `Warmup` start with `[OK  ]`, and the first approved email sits in Sent", "`sellbird warmup`; the mailbox"),
+        ]
 
     hv = dict(values)
     hv["GROUPS_TABLE"] = "\n".join(f"| {g} | {n} | {w} |" for g, n, w in groups)
@@ -620,6 +634,14 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
         + [f"claude plugin install {pid} || true" for pid in skills.plugin_ids(entries)]
     ) or "# (no plugin selected)"
     hv["PROOFS_TABLE"] = "\n".join(f"| {s} | {pr} | {w} |" for s, pr, w in proofs)
+    hv["PROOFS_DONE"] = (
+        "When the rows from G to E are green,\n"
+        "the first feature cycle can start. The O rows hold nothing back: they\n"
+        "close after the 14 days of warmup, and this file is done with them."
+        if outbound else
+        "When the whole column is green,\n"
+        "this file is done and the first feature cycle can start."
+    )
 
     parts = ["00-intro.md", "10-github.md"]
     if product:
@@ -634,7 +656,10 @@ def write_handoff(ws: Path, a: dict, values: dict[str, str], entries: list[dict]
         parts.append("30-cloudflare.md")
     if a["services"]:
         parts.append("40-services.md")
-    parts += ["50-claude.md", "90-verification.md"]
+    parts.append("50-claude.md")
+    if outbound:
+        parts.append("60-outbound.md")
+    parts.append("90-verification.md")
 
     text = "\n".join(render((HANDOFF / name).read_text(encoding="utf-8"), hv, name).rstrip() + "\n" for name in parts)
     left = leftovers(text)
