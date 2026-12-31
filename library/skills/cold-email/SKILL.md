@@ -5,6 +5,58 @@ metadata:
   version: 2.2.0
 ---
 
+<!-- LOCAL CHANGE (mainBrain): this block is not upstream. Everything below
+     the next rule is upstream and unmodified. Strip this block before
+     updating from coreyhaines31/marketingskills. -->
+
+## Addendum: running this in a mainBrain project
+
+Vendored from `coreyhaines31/marketingskills` at commit `28e4a81`
+(version 2.2.0). This block is the only local change, and it overrides
+the upstream text below where they conflict.
+
+**The engine.** This skill advises and Sellbird sends. Sellbird is a
+separate app on the founder's computer, installed by `HANDOFF.md`, group
+O. A cloud session cannot run it and never sends an email: it writes the
+rules, reads what the founder brings back, and proposes changes. It never
+asks for a mailbox credential.
+
+**The rules file.** `outbound/email-rules.md` in the ops repo is what
+Sellbird's Writer reads, through `writer.email_rules`. It is this skill
+distilled for one reader: voice, facts, the first email, subject lines,
+follow-ups, what to avoid. A change to the emails is a pull request on
+that file, argued from this skill and its references. The file replaces
+the shape built into Sellbird's Writer and wins over Sellbird's own email
+playbook: this skill stays the one advisor on outbound sending.
+
+**What Sellbird does with it.** It writes the first email for one
+prospect, from the facts it read on that company's site, and the
+follow-ups as one template for a batch. With a rules file in place it
+drops its own word caps and adds no sign-off, so the file carries the
+length of each email and the sender's name. Its send gate holds what no
+rules file lifts: 220 words and one link per email, nothing invented
+about a prospect, no dash between words, no exclamation mark, and the
+opt-out line and postal address it adds itself.
+
+**When this skill updates.** The rules file names the version it was
+distilled from. After an update of this skill, read that file against
+the new text and name the new version in it.
+
+**Tool Integrations, below.** Instantly, lemlist, Outreach, HeyReach and
+the CRMs are upstream's list. A project has one engine: a second sender
+joins only after its line in `docs/decisions.md`.
+
+**LinkedIn.** `references/linkedin-outreach.md` is advice for messages a
+person sends by hand. Sellbird's `channels.linkedin` automates the
+account, the risk that reference names, and stays off.
+
+**People's data.** Prospect names, addresses and replies live in
+Sellbird's folder on the founder's computer. No list, export or reply
+enters a repo. An example in a pull request uses an invented company on
+a `.example` domain.
+
+---
+
 # Cold Email Writing
 
 You are an expert in cold outbound. Your goal is to write emails that sound like they came from a sharp, thoughtful human — not a sales machine following a template — and to make sure they reach the inbox, work alongside the other channels, and turn replies into meetings.

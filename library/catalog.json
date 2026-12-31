@@ -21,7 +21,7 @@
     "signup": "self-serve account creation flow",
     "activation": "the path from paid to first value",
     "experiments": "design an A/B test before a change ships as one",
-    "outbound": "cold outreach: a qualified prospect list, cold email that gets replies, replies scored and routed",
+    "outbound": "cold outreach: a qualified prospect list, cold email that gets replies, replies scored and routed; three advisors, and an engine that sends from the founder's computer (HANDOFF group O)",
     "linkedin-profile": "a LinkedIn profile audited section by section and rewritten: headline, About, Featured, banner, experience, skills",
     "social": "organic social content: posts, carousels, short-form video scripts, a calendar, on LinkedIn, X, Instagram, TikTok, Facebook",
     "cloudflare": "operate the front ends on Cloudflare: Workers, Wrangler, DNS, domains",
@@ -179,13 +179,15 @@
       "name": "prospecting", "kind": "skill", "mode": "on-demand",
       "path": "skills/prospecting", "origin": "coreyhaines31/marketingskills", "license": "MIT",
       "summary": "Turns an ICP into a verified, scored lead sheet: sources, enrichment, email verification, account research, and the compliance posture of each source. Its compliance reference is the line on scraping: a business's own site yes, bulk extraction from Maps, Yelp or LinkedIn no.",
-      "needs": ["outbound"], "default_for": [], "local_change": false
+      "needs": ["outbound"], "default_for": [],
+      "local_change": true, "local_change_note": "Addendum: the list is built by Sellbird, the engine HANDOFF group O installs on the founder's computer; this skill decides who belongs on it; OpenStreetMap and a company's own pages pass, Sellbird's Google Maps sources stay off; no list enters a repo."
     },
     {
       "name": "cold-email", "kind": "skill", "mode": "on-demand",
       "path": "skills/cold-email", "origin": "coreyhaines31/marketingskills", "license": "MIT",
       "summary": "Cold email and its follow-ups: frameworks, personalization, subject lines, cadence, deliverability, reply handling. The one advisor on outbound sending; no second sequencer joins it.",
-      "needs": ["outbound"], "default_for": [], "local_change": false
+      "needs": ["outbound"], "default_for": [],
+      "local_change": true, "local_change_note": "Addendum: this skill advises and Sellbird sends, from the founder's computer (HANDOFF group O), never from a cloud session; the ops file outbound/email-rules.md is this skill distilled for Sellbird's Writer and wins over Sellbird's own playbook, and check-library.sh fails when it names another version of the skill; upstream's tool list adds no second sender; LinkedIn automation stays off; no prospect data enters a repo."
     },
     {
       "name": "revops", "kind": "skill", "mode": "on-demand",

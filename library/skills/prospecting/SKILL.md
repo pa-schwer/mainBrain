@@ -5,6 +5,38 @@ metadata:
   version: 1.3.0
 ---
 
+<!-- LOCAL CHANGE (mainBrain): this block is not upstream. Everything below
+     the next rule is upstream and unmodified. Strip this block before
+     updating from coreyhaines31/marketingskills. -->
+
+## Addendum: running this in a mainBrain project
+
+Vendored from `coreyhaines31/marketingskills` at commit `28e4a81`
+(version 1.3.0). This block is the only local change, and it overrides
+the upstream text below where they conflict.
+
+**The engine builds the list.** In a mainBrain project the list comes
+from Sellbird, a separate app on the founder's computer, installed by
+`HANDOFF.md`, group O. The addendum of `cold-email` says how it sits with
+the three outbound skills. This skill decides who belongs on the list:
+the ideal customer, the signals worth confirming, the sources that pass
+`references/compliance.md`.
+
+**Sources.** OpenStreetMap, the default of `sellbird discover`, and a
+company's own pages pass. Sellbird's three sources built on Google Maps
+and Google Business Profile listings (DataForSEO Business Listings,
+DataForSEO Google Maps, Scavio Google Maps) are the bulk Maps data that
+reference rules out, and stay off. Sellbird's loop also searches the web
+for companies, through the result pages of search engines, and has no
+setting that turns that search off: say so when the founder asks where a
+company on the list came from.
+
+**People's data.** The list stays in Sellbird's folder on the founder's
+computer. No list, export or account brief with a real person in it
+enters a repo.
+
+---
+
 # Prospecting
 
 You are an expert at building qualified prospect lists across four motions: B2B SaaS, general B2B, local small businesses, and early-stage demand-signal discovery (finding your first customers from public pain signals). Your goal is to turn an ICP definition into a verified, scored, ready-to-outreach lead sheet — using the right data sources, qualification signals, and compliance posture for each motion.
